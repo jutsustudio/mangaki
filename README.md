@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://getnexis.app/apps/mangaki">Website</a> ·
-  <a href="https://getnexis.app/apps/mangaki/support">Support</a> ·
-  <a href="https://getnexis.app/apps/mangaki/privacy">Privacy</a>
+  <a href="https://mangaki.app/">Website</a> ·
+  <a href="https://mangaki.app/support/">Support</a> ·
+  <a href="https://mangaki.app/privacy/">Privacy</a>
 </p>
 
 ---
@@ -169,7 +169,7 @@ Bug reports and pull requests are welcome.
 ## Privacy
 
 Mangaki has no account, no ads and no analytics, and collects no data. It connects only to
-the servers you add. Full policy: [getnexis.app/apps/mangaki/privacy](https://getnexis.app/apps/mangaki/privacy).
+the servers you add. Full policy: [mangaki.app/privacy](https://mangaki.app/privacy/).
 
 Mangaki is a reader app. It does not provide, host or sell comics; you are responsible for
 the content you add.
