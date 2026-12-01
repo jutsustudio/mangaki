@@ -1,0 +1,35 @@
+{
+  "lang": "pl",
+  "slides": [
+    {
+      "eyebrow": "Twoja biblioteka",
+      "title": "Wszystkie serie *na jednej półce*",
+      "sub": "Manga, manhwa i webtoony z okładkami, postępem i nowymi rozdziałami."
+    },
+    {
+      "eyebrow": "Tryb webtoonu",
+      "title": "Przewijaj *bez końca*",
+      "sub": "Rozdziały łączą się w jeden pas. Kolejny wczytuje się sam."
+    },
+    {
+      "eyebrow": "Czytaj dalej",
+      "title": "*Kontynuuj* jednym dotknięciem",
+      "sub": "Każdy rozdział pamięta stronę, a nowe są oznaczone."
+    },
+    {
+      "eyebrow": "Offline",
+      "title": "Czytaj *bez sieci*",
+      "sub": "Pobierz rozdział lub całą serię na samolot, metro albo plażę."
+    },
+    {
+      "eyebrow": "Twoja własna manga",
+      "title": "*Twoje* pliki, *twój* serwer",
+      "sub": "Importuj CBZ, EPUB i PDF lub połącz się z domowym serwerem multimediów."
+    },
+    {
+      "eyebrow": "Statystyki",
+      "title": "Twoje *postępy* w czytaniu",
+      "sub": "Rozdziały, godziny i seria dni. Bez konta — wszystko zostaje na iPhonie."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a1a1f"/>
+      <stop offset="100%" stop-color="#111113"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#5177FF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#5177FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6083FF"/>
+      <stop offset="100%" stop-color="#4168F3"/>
+    </linearGradient>
+    <filter id="symbolShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#5177FF" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  
+  <g filter="url(#symbolShadow)">
+    <!-- Main bubble -->
+    <path d="M 110 140 L 380 140 Q 412 140 412 172 L 412 332 Q 412 364 380 364 L 218 364 L 162 416 L 172 364 L 142 364 Q 110 364 110 332 L 110 172 Q 110 140 142 140 Z"
+          fill="url(#accent)"/>
+    <!-- Inner dots (text-like) -->
+    <circle cx="200" cy="252" r="18" fill="#FFFFFF" opacity="0.95"/>
+    <circle cx="260" cy="252" r="18" fill="#FFFFFF" opacity="0.95"/>
+    <circle cx="320" cy="252" r="18" fill="#FFFFFF" opacity="0.95"/>
+  </g>
+
+</svg>

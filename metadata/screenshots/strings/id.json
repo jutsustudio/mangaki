@@ -1,0 +1,35 @@
+{
+  "lang": "id",
+  "slides": [
+    {
+      "eyebrow": "Perpustakaanmu",
+      "title": "Semua seri *di satu rak*",
+      "sub": "Manga, manhwa, dan webtoon dengan sampul, progres, dan chapter baru sekilas."
+    },
+    {
+      "eyebrow": "Mode webtoon",
+      "title": "Gulir *tanpa henti*",
+      "sub": "Chapter menyatu jadi satu strip panjang. Chapter berikutnya dimuat otomatis."
+    },
+    {
+      "eyebrow": "Lanjutkan bacaan",
+      "title": "*Lanjutkan* sekali ketuk",
+      "sub": "Setiap chapter mengingat halamanmu, dan yang baru ditandai."
+    },
+    {
+      "eyebrow": "Offline",
+      "title": "Baca *tanpa sinyal*",
+      "sub": "Unduh satu chapter atau seluruh seri untuk di pesawat, kereta, atau pantai."
+    },
+    {
+      "eyebrow": "Manga milikmu",
+      "title": "File *milikmu*, server *milikmu*",
+      "sub": "Impor CBZ, EPUB, dan PDF, atau sambungkan server media di rumah."
+    },
+    {
+      "eyebrow": "Statistik baca",
+      "title": "Lihat *sejauh mana* kamu membaca",
+      "sub": "Chapter, jam, dan hari beruntun. Tanpa akun, semuanya tetap di iPhone-mu."
+    }
+  ]
+}

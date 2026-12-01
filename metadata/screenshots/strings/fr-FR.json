@@ -1,0 +1,35 @@
+{
+  "lang": "fr",
+  "slides": [
+    {
+      "eyebrow": "Votre bibliothèque",
+      "title": "Toutes vos séries *sur une étagère*",
+      "sub": "Mangas, manhwas et webtoons avec couvertures, progression et nouveaux chapitres."
+    },
+    {
+      "eyebrow": "Mode webtoon",
+      "title": "Faites défiler *sans fin*",
+      "sub": "Les chapitres s'enchaînent en un seul ruban. Le suivant se charge tout seul."
+    },
+    {
+      "eyebrow": "Reprenez où vous étiez",
+      "title": "*Reprendre* d'un geste",
+      "sub": "Chaque chapitre garde votre page, et les nouveaux sont signalés."
+    },
+    {
+      "eyebrow": "Hors ligne",
+      "title": "Lisez *sans réseau*",
+      "sub": "Téléchargez un chapitre ou toute une série pour l'avion, le métro ou la plage."
+    },
+    {
+      "eyebrow": "Vos propres mangas",
+      "title": "*Vos* fichiers, *votre* serveur",
+      "sub": "Importez CBZ, EPUB et PDF, ou connectez le serveur multimédia de la maison."
+    },
+    {
+      "eyebrow": "Statistiques",
+      "title": "Voyez *tout* ce que vous lisez",
+      "sub": "Chapitres, heures et jours d'affilée. Sans compte : tout reste sur votre iPhone."
+    }
+  ]
+}

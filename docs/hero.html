@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mangaki hero</title>
+<style>
+  html, body { margin: 0; }
+  body {
+    position: relative;
+    width: 1200px;
+    height: 800px;
+    overflow: hidden;
+    background: #F2E8D9 url(hero-art.jpg) center / 100% 100% no-repeat;
+    color: #141414;
+    font-family: -apple-system, "SF Pro Display", system-ui, sans-serif;
+  }
+  .copy { position: absolute; left: 76px; top: 84px; width: 450px; }
+  .logo { width: 92px; height: 92px; filter: drop-shadow(0 8px 18px rgba(20, 20, 20, .16)); }
+  h1 { margin: 24px 0 12px; font-size: 84px; font-weight: 800; letter-spacing: -2.5px; line-height: 1; }
+  p { margin: 0; font-size: 27px; line-height: 1.32; color: #3b352e; }
+  .tags { display: flex; gap: 10px; margin-top: 30px; }
+  .tags span {
+    padding: 7px 16px;
+    border: 1.5px solid rgba(20, 20, 20, .8);
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .tags span.seal { border-color: #E0402B; background: #E0402B; color: #F2E8D9; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <img class="logo" src="logo.png" alt="">
+    <h1>Mangaki</h1>
+    <p>A calm reader for manga, manhwa and webtoons.</p>
+    <div class="tags">
+      <span class="seal">Your files</span>
+      <span>Your server</span>
+      <span>Offline</span>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,135 @@
+name: Mangaki
+options:
+  bundleIdPrefix: app.mangaki
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: 7.12.0
+  Nuke:
+    url: https://github.com/kean/Nuke
+    from: 13.2.3
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    from: 0.9.20
+
+targets:
+  Mangaki:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/Mangaki
+        excludes:
+          - "**/.DS_Store"
+    resources:
+      - Sources/Mangaki/Resources
+    info:
+      path: Sources/Mangaki/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Mangaki
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "39"
+        CFBundleIconName: AppIcon
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ru, es, pt-BR, fr, de, it, id, vi, tr, pl, uk, ja]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSupportsIndirectInputEvents: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        UIBackgroundModes:
+          - fetch
+          - processing
+        CFBundleURLTypes:
+          - CFBundleURLName: app.mangaki.links
+            CFBundleURLSchemes: [mangaki]
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.mangaki.refresh
+          - app.mangaki.cleanup
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.idpf.epub-container
+            UTTypeDescription: EPUB Document
+            UTTypeConformsTo: [public.composite-content, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [epub]
+              public.mime-type: application/epub+zip
+          - UTTypeIdentifier: public.cbz-archive
+            UTTypeDescription: Comic Book Archive
+            UTTypeConformsTo: [public.zip-archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [cbz]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Comic Book
+            LSItemContentTypes: [public.cbz-archive, org.idpf.epub-container, com.adobe.pdf]
+            LSHandlerRank: Alternate
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - package: GRDB
+        product: GRDB
+      - package: Nuke
+        product: Nuke
+      - package: Nuke
+        product: NukeUI
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mangaki.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        Release:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: ""
+          # Smaller binary (-14%); the app is I/O- and UI-bound, not CPU-bound.
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+
+  MangakiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/MangakiTests
+    dependencies:
+      - target: Mangaki
+    settings:
+      base:
+        # Without a generated Info.plist the test bundle cannot be code-signed,
+        # so `xcodebuild test` failed before running a single case — which is
+        # why this target sat unused.
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.mangaki.tests
+
+  # Drives the app for the App Store screenshots (metadata/screenshots/capture.sh).
+  # It is not a regular test: it waits for commands written to a folder on the Mac.
+  MangakiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/MangakiUITests
+    dependencies:
+      - target: Mangaki
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.mangaki.uitests
+        TEST_TARGET_NAME: Mangaki

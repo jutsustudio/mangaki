@@ -1,0 +1,35 @@
+{
+  "lang": "en",
+  "slides": [
+    {
+      "eyebrow": "Your library",
+      "title": "Every series on *one shelf*",
+      "sub": "Manga, manhwa and webtoons with covers, progress and new chapters at a glance."
+    },
+    {
+      "eyebrow": "Webtoon mode",
+      "title": "Scroll and *never stop*",
+      "sub": "Chapters flow into one endless strip. The next one loads as you reach the end."
+    },
+    {
+      "eyebrow": "Pick up where you left off",
+      "title": "*Continue* in one tap",
+      "sub": "Every chapter remembers your page, and new ones are marked for you."
+    },
+    {
+      "eyebrow": "Offline",
+      "title": "Read *offline*, anywhere",
+      "sub": "Download a chapter or a whole series for the plane, the Tube or the beach."
+    },
+    {
+      "eyebrow": "Bring your own manga",
+      "title": "*Your* files, *your* server",
+      "sub": "Import CBZ, EPUB and PDF, or connect the media server you run at home."
+    },
+    {
+      "eyebrow": "Reading stats",
+      "title": "See how *far* you've read",
+      "sub": "Chapters, hours and your daily streak. No account, it all stays on your iPhone."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "lang": "tr",
+  "slides": [
+    {
+      "eyebrow": "Kütüphanen",
+      "title": "Tüm seriler *tek rafta*",
+      "sub": "Manga, manhwa ve webtoon'lar kapak, ilerleme ve yeni bölümlerle bir arada."
+    },
+    {
+      "eyebrow": "Webtoon modu",
+      "title": "*Durmadan* kaydır",
+      "sub": "Bölümler tek bir uzun şeritte akar. Sonraki bölüm kendiliğinden yüklenir."
+    },
+    {
+      "eyebrow": "Kaldığın yerden",
+      "title": "Tek dokunuşla *devam et*",
+      "sub": "Her bölüm sayfanı hatırlar, yeni bölümler işaretlenir."
+    },
+    {
+      "eyebrow": "Çevrimdışı",
+      "title": "*İnternetsiz* oku",
+      "sub": "Bir bölümü ya da tüm seriyi uçak, metro veya plaj için indir."
+    },
+    {
+      "eyebrow": "Kendi mangan",
+      "title": "*Kendi* dosyaların, *kendi* sunucun",
+      "sub": "CBZ, EPUB ve PDF içe aktar ya da evdeki medya sunucuna bağlan."
+    },
+    {
+      "eyebrow": "Okuma istatistikleri",
+      "title": "Ne kadar *okuduğunu* gör",
+      "sub": "Bölümler, saatler ve günlük seri. Hesap yok, her şey iPhone'unda kalır."
+    }
+  ]
+}

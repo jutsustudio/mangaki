@@ -1,0 +1,527 @@
+[
+ {
+  "id": "neon-koi",
+  "home": "server",
+  "title": "Neon Koi",
+  "jp": "ネオン鯉",
+  "author": "Mira Okafor",
+  "year": 2025,
+  "type": "manhwa",
+  "status": "ongoing",
+  "genres": [
+   "Fantasy",
+   "Mystery"
+  ],
+  "age": 12,
+  "motif": "neon",
+  "seed": 11,
+  "webtoon": true,
+  "chapters": 42,
+  "pool": 8,
+  "palette": {
+   "sky": [
+    "#170c2e",
+    "#3a1250",
+    "#8a2a6a"
+   ],
+   "orb": "#ffd9a8",
+   "glow": "#ff7ac6",
+   "far": "#2a1640",
+   "mid": "#1d0f30",
+   "near": "#0c0718",
+   "accent": "#ff4f7a",
+   "paper": "#fbf7f2",
+   "ink": "#ffffff"
+  },
+  "summary": "When the rain stops over the harbour city, paper koi swim up from the gutters. Ren, a night-shift courier, starts delivering letters to the people only the fish can see.",
+  "shots": [
+   [
+    0.5,
+    0.3,
+    1.3
+   ],
+   [
+    0.32,
+    0.8,
+    2.2
+   ],
+   [
+    0.6,
+    0.25,
+    2.2
+   ],
+   [
+    0.5,
+    0.6,
+    1.0
+   ],
+   [
+    0.36,
+    0.75,
+    1.6
+   ],
+   [
+    0.7,
+    0.35,
+    1.7
+   ],
+   [
+    0.45,
+    0.45,
+    1.5
+   ]
+  ],
+  "i18n": {
+   "ru": {
+    "summary": "Когда над портовым городом стихает дождь, из водостоков выплывают бумажные кои. Рэн, ночной курьер, начинает носить письма тем, кого видят только рыбы.",
+    "genres": [
+     "Фэнтези",
+     "Мистика"
+    ]
+   },
+   "es": {
+    "summary": "Cuando deja de llover sobre la ciudad portuaria, unos koi de papel salen nadando de las alcantarillas. Ren, repartidor del turno de noche, empieza a llevar cartas a personas que solo los peces pueden ver.",
+    "genres": [
+     "Fantasía",
+     "Misterio"
+    ]
+   },
+   "pt-BR": {
+    "summary": "Quando a chuva para sobre a cidade portuária, carpas de papel saem nadando dos bueiros. Ren, entregador do turno da noite, começa a levar cartas para pessoas que só os peixes conseguem ver.",
+    "genres": [
+     "Fantasia",
+     "Mistério"
+    ]
+   },
+   "fr": {
+    "summary": "Quand la pluie cesse sur la ville portuaire, des koïs de papier remontent des caniveaux. Ren, coursier de nuit, se met à livrer des lettres à des gens que seuls les poissons peuvent voir.",
+    "genres": [
+     "Fantasy",
+     "Mystère"
+    ]
+   },
+   "de": {
+    "summary": "Wenn der Regen über der Hafenstadt aufhört, schwimmen Papierkois aus den Rinnsteinen. Ren, Kurier der Nachtschicht, bringt Briefe zu Menschen, die nur die Fische sehen können.",
+    "genres": [
+     "Fantasy",
+     "Mystery"
+    ]
+   },
+   "it": {
+    "summary": "Quando smette di piovere sulla città portuale, dei koi di carta risalgono dai tombini. Ren, corriere del turno di notte, inizia a consegnare lettere a persone che solo i pesci possono vedere.",
+    "genres": [
+     "Fantasy",
+     "Mistero"
+    ]
+   },
+   "id": {
+    "summary": "Saat hujan reda di kota pelabuhan, ikan koi kertas berenang keluar dari selokan. Ren, kurir sif malam, mulai mengantar surat kepada orang-orang yang hanya bisa dilihat oleh ikan-ikan itu.",
+    "genres": [
+     "Fantasi",
+     "Misteri"
+    ]
+   },
+   "vi": {
+    "summary": "Khi mưa tạnh trên thành phố cảng, những chú cá koi bằng giấy bơi lên từ cống ngầm. Ren, người giao hàng ca đêm, bắt đầu đưa thư cho những người mà chỉ đàn cá mới nhìn thấy.",
+    "genres": [
+     "Kỳ ảo",
+     "Bí ẩn"
+    ]
+   },
+   "tr": {
+    "summary": "Liman kentinde yağmur dinince, kanalizasyonlardan kâğıt koi balıkları yüzerek çıkar. Gece vardiyasında çalışan kurye Ren, yalnızca balıkların görebildiği insanlara mektup taşımaya başlar.",
+    "genres": [
+     "Fantastik",
+     "Gizem"
+    ]
+   },
+   "pl": {
+    "summary": "Gdy nad portowym miastem przestaje padać, z rynsztoków wypływają papierowe karpie koi. Ren, nocny kurier, zaczyna dostarczać listy ludziom, których widzą tylko ryby.",
+    "genres": [
+     "Fantasy",
+     "Tajemnica"
+    ]
+   },
+   "uk": {
+    "summary": "Коли над портовим містом вщухає дощ, із водостоків випливають паперові коропи кої. Рен, нічний кур'єр, починає носити листи тим, кого бачать лише риби.",
+    "genres": [
+     "Фентезі",
+     "Містика"
+    ]
+   },
+   "ja": {
+    "summary": "港町の雨がやむと、側溝から紙の鯉が泳ぎ出す。夜勤の配達員・蓮は、魚にしか見えない人々へ手紙を届けはじめる。",
+    "genres": [
+     "ファンタジー",
+     "ミステリー"
+    ]
+   }
+  }
+ },
+ {
+  "id": "salt-wind",
+  "home": "server",
+  "title": "Salt Wind",
+  "jp": "潮風",
+  "author": "Haru Lindqvist",
+  "year": 2024,
+  "type": "manga",
+  "status": "ongoing",
+  "genres": [
+   "Slice of Life",
+   "Drama"
+  ],
+  "age": 0,
+  "motif": "sea",
+  "seed": 4,
+  "webtoon": false,
+  "rtl": true,
+  "chapters": 27,
+  "pool": 8,
+  "titleBottom": true,
+  "palette": {
+   "sky": [
+    "#f6b38a",
+    "#f28a6b",
+    "#5a6f8f"
+   ],
+   "orb": "#fff1d6",
+   "glow": "#ffd2a6",
+   "far": "#2f4f6b",
+   "mid": "#24405a",
+   "near": "#16222f",
+   "accent": "#e8553a",
+   "paper": "#fbf7f2",
+   "ink": "#fffaf0"
+  },
+  "summary": "A lighthouse keeper's daughter writes one letter a day to the sea. One summer, the sea writes back."
+ },
+ {
+  "id": "last-lantern",
+  "home": "server",
+  "title": "The Last Lantern",
+  "jp": "最後の灯",
+  "author": "Ines Varga",
+  "year": 2023,
+  "type": "manga",
+  "status": "completed",
+  "genres": [
+   "Adventure",
+   "Fantasy"
+  ],
+  "age": 12,
+  "motif": "forest",
+  "seed": 7,
+  "webtoon": false,
+  "rtl": true,
+  "chapters": 36,
+  "pool": 8,
+  "titleSize": 84,
+  "palette": {
+   "sky": [
+    "#06141a",
+    "#0d2a2e",
+    "#1c3b33"
+   ],
+   "orb": "#f6efd8",
+   "glow": "#ffcf6b",
+   "far": "#0f2a26",
+   "mid": "#0a1f1c",
+   "near": "#050f0d",
+   "accent": "#ffb347",
+   "paper": "#fbf7f2",
+   "ink": "#ffe9b8"
+  },
+  "summary": "Every lantern in the valley went dark on the same night, except one. Its keeper has seven days to carry the flame across the forest."
+ },
+ {
+  "id": "starfall-academy",
+  "home": "server",
+  "title": "Starfall Academy",
+  "jp": "星降る学園",
+  "author": "Daniel Moreau",
+  "year": 2025,
+  "type": "manhwa",
+  "status": "ongoing",
+  "genres": [
+   "School",
+   "Fantasy",
+   "Comedy"
+  ],
+  "age": 12,
+  "motif": "stars",
+  "seed": 21,
+  "webtoon": true,
+  "chapters": 58,
+  "pool": 8,
+  "titleSize": 84,
+  "palette": {
+   "sky": [
+    "#0b0b2a",
+    "#2b1a5c",
+    "#6b3fa0"
+   ],
+   "orb": "#fff6d0",
+   "glow": "#fff0b0",
+   "far": "#22184a",
+   "mid": "#181236",
+   "near": "#0b0920",
+   "accent": "#ffd36b",
+   "paper": "#f7f5ff",
+   "ink": "#ffffff"
+  },
+  "summary": "The academy only admits students who have caught a falling star. Aki caught two, and nobody knows what to do with the second one."
+ },
+ {
+  "id": "foxglove-inn",
+  "home": "server",
+  "title": "Foxglove Inn",
+  "jp": "狐の宿",
+  "author": "Yuna Castell",
+  "year": 2022,
+  "type": "manga",
+  "status": "completed",
+  "genres": [
+   "Supernatural",
+   "Slice of Life"
+  ],
+  "age": 0,
+  "motif": "autumn",
+  "seed": 9,
+  "webtoon": false,
+  "rtl": true,
+  "chapters": 24,
+  "pool": 8,
+  "palette": {
+   "sky": [
+    "#f4d9b0",
+    "#e9a76a",
+    "#c4643f"
+   ],
+   "orb": "#fff4e0",
+   "glow": "#ffe0b0",
+   "far": "#a8523a",
+   "mid": "#7a3a2c",
+   "near": "#2a1612",
+   "accent": "#d8452b",
+   "paper": "#fbf7f2",
+   "ink": "#2a1612"
+  },
+  "summary": "A small inn on a mountain pass takes guests of every kind, as long as they pay in stories. The new cook is a fox, and he is not good at hiding it."
+ },
+ {
+  "id": "midnight-tram",
+  "home": "server",
+  "title": "Midnight Tram",
+  "jp": "真夜中の電車",
+  "author": "Sofia Brandt",
+  "year": 2024,
+  "type": "comic",
+  "status": "ongoing",
+  "genres": [
+   "Mystery",
+   "Thriller"
+  ],
+  "age": 16,
+  "motif": "rain",
+  "seed": 3,
+  "webtoon": false,
+  "chapters": 19,
+  "pool": 8,
+  "palette": {
+   "sky": [
+    "#0a1424",
+    "#14304a",
+    "#2b5470"
+   ],
+   "orb": "#ffe7a3",
+   "glow": "#9fd4ff",
+   "far": "#10243a",
+   "mid": "#0c1a2a",
+   "near": "#060c14",
+   "accent": "#ff6b4a",
+   "paper": "#fbf7f2",
+   "ink": "#e6f3ff"
+  },
+  "summary": "Line 0 runs once a night and never on the timetable. Detective Ivo Kade has ridden it three times and lost a memory at every stop."
+ },
+ {
+  "id": "hollow-peak",
+  "home": "server",
+  "title": "Hollow Peak",
+  "jp": "空ろの峰",
+  "author": "Tomas Ruiz",
+  "year": 2021,
+  "type": "manga",
+  "status": "completed",
+  "genres": [
+   "Adventure",
+   "Drama"
+  ],
+  "age": 12,
+  "motif": "snow",
+  "seed": 14,
+  "webtoon": false,
+  "rtl": true,
+  "chapters": 31,
+  "pool": 8,
+  "palette": {
+   "sky": [
+    "#cfe0ee",
+    "#9fbdd8",
+    "#6c8fb4"
+   ],
+   "orb": "#ffffff",
+   "glow": "#ffffff",
+   "far": "#6f8fb0",
+   "mid": "#4a6a8e",
+   "near": "#1e3047",
+   "accent": "#e8442e",
+   "paper": "#fbf7f2",
+   "ink": "#13233a"
+  },
+  "summary": "Two climbers, one rope and a mountain that is taller every time someone measures it."
+ },
+ {
+  "id": "sky-whale-post",
+  "home": "server",
+  "title": "Sky Whale Post",
+  "jp": "空鯨郵便",
+  "author": "Lin Mei-Ho",
+  "year": 2025,
+  "type": "manhua",
+  "status": "ongoing",
+  "genres": [
+   "Fantasy",
+   "Slice of Life"
+  ],
+  "age": 0,
+  "motif": "sky",
+  "seed": 5,
+  "webtoon": true,
+  "chapters": 33,
+  "pool": 8,
+  "titleSize": 86,
+  "palette": {
+   "sky": [
+    "#7fc3e8",
+    "#b8dcf0",
+    "#fbe3d0"
+   ],
+   "orb": "#fff8e6",
+   "glow": "#ffffff",
+   "far": "#4f7fa8",
+   "mid": "#3a6690",
+   "near": "#2c4d74",
+   "accent": "#e8553a",
+   "paper": "#f5fbff",
+   "ink": "#1f3a5c"
+  },
+  "summary": "The mail between floating islands is carried by a very old whale and a very new postwoman."
+ },
+ {
+  "id": "iron-petal",
+  "home": "server",
+  "title": "Iron Petal",
+  "jp": "鉄の花弁",
+  "author": "Kenji Arroyo",
+  "year": 2024,
+  "type": "manhwa",
+  "status": "ongoing",
+  "genres": [
+   "Action",
+   "Martial Arts"
+  ],
+  "age": 16,
+  "motif": "blade",
+  "seed": 8,
+  "webtoon": true,
+  "chapters": 74,
+  "pool": 8,
+  "palette": {
+   "sky": [
+    "#2a0a0a",
+    "#5a1410",
+    "#b8321f"
+   ],
+   "orb": "#ffcf9e",
+   "glow": "#ff8a5c",
+   "far": "#3a0d0a",
+   "mid": "#2a0907",
+   "near": "#140403",
+   "accent": "#f2e8d9",
+   "paper": "#fbf7f2",
+   "ink": "#fff3e6"
+  },
+  "summary": "The last student of a forgotten sword school enters a tournament with a blade made of flowers."
+ },
+ {
+  "id": "paper-moon",
+  "home": "local",
+  "localID": "0F1D6A52-3C1B-4E57-9A43-5B6C7D8E9F01",
+  "title": "Paper Moon",
+  "jp": "紙の月",
+  "author": "A. Novak",
+  "year": 2020,
+  "type": "manga",
+  "status": "completed",
+  "genres": [],
+  "age": 0,
+  "motif": "moon",
+  "seed": 2,
+  "webtoon": false,
+  "chapters": 3,
+  "pool": 6,
+  "titleBottom": true,
+  "palette": {
+   "sky": [
+    "#121110",
+    "#1b1917",
+    "#2c2925"
+   ],
+   "orb": "#f2e8d9",
+   "glow": "#f2e8d9",
+   "far": "#24211e",
+   "mid": "#1b1917",
+   "near": "#0c0b0a",
+   "accent": "#ec4e33",
+   "paper": "#fbf7f2",
+   "ink": "#f2e8d9"
+  },
+  "summary": ""
+ },
+ {
+  "id": "desert-bloom",
+  "home": "local",
+  "localID": "6A7B8C9D-0E1F-4A2B-8C3D-4E5F6A7B8C02",
+  "title": "Desert Bloom",
+  "jp": "砂の花",
+  "author": "R. Haddad",
+  "year": 2019,
+  "type": "comic",
+  "status": "completed",
+  "genres": [],
+  "age": 0,
+  "motif": "desert",
+  "seed": 6,
+  "webtoon": false,
+  "chapters": 2,
+  "pool": 6,
+  "palette": {
+   "sky": [
+    "#f7d9a8",
+    "#f0b878",
+    "#e48a5a"
+   ],
+   "orb": "#fff2d6",
+   "glow": "#fff0d0",
+   "far": "#d99a5c",
+   "mid": "#c47f45",
+   "near": "#8f5530",
+   "accent": "#d8452b",
+   "paper": "#fbf7f2",
+   "ink": "#3a1f10"
+  },
+  "summary": ""
+ }
+]

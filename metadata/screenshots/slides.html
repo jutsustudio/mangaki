@@ -1,0 +1,253 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Mangaki screenshots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;700&family=Zen+Antique&display=block" rel="stylesheet">
+<script src="strings.js"></script>
+<style>
+/* One layout grid for every slide. Move things here, not per slide. */
+:root {
+  --w: 1320px;
+  --h: 2868px;
+  --margin: 100px;          /* side margin of the caption */
+  --caption-top: 190px;     /* eyebrow baseline area */
+  --panel-top: 960px;       /* manga panel, the phone breaks out of its top edge */
+  --panel-bottom: 2700px;
+  --phone-top: 820px;
+  --phone-width: 790px;     /* screen width; the bezel adds to it */
+  --phone-shift: 120px;     /* off centre, so a column of the panel shows */
+  --tilt: -3deg;
+
+  --ink: #121110;
+  --ink-2: #1b1917;
+  --ink-3: #24211e;
+  --paper: #f2e8d9;
+  --hanko: #ec4e33;
+
+  --device-points: 402;     /* screen width in points, for corner radii */
+  --corner: 55;             /* screen corner radius in points */
+  --aspect: 1206 / 2622;
+  --sub-width: 1060px;
+}
+/* iPad 13": the same grid scaled to 2064 x 2752 and a tablet instead of a phone. */
+html.ipad {
+  --w: 2064px;
+  --h: 2752px;
+  --margin: 150px;
+  --caption-top: 170px;
+  --panel-top: 900px;
+  --panel-bottom: 2620px;
+  --phone-top: 790px;
+  --phone-width: 1420px;
+  --phone-shift: 190px;
+  --tilt: -2deg;
+  --device-points: 1032;
+  --corner: 18;
+  --aspect: 2064 / 2752;
+  --sub-width: 1500px;
+}
+html.ipad .island { display: none; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--ink); }
+body.single { width: var(--w); height: var(--h); overflow: hidden; }
+body.sheet { display: flex; flex-wrap: wrap; gap: 40px; padding: 40px; zoom: .25; }
+
+.slide {
+  position: relative; width: var(--w); height: var(--h); overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 40% at 60% 62%, rgba(236, 78, 51, .16), transparent 70%),
+    var(--ink);
+  color: var(--paper);
+  font-family: "M PLUS 1p", sans-serif;
+}
+/* paper grain over everything */
+.slide::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+}
+
+/* screentone dots fading out of the top corner */
+.tone {
+  position: absolute; width: 900px; height: 900px; top: -120px; right: -160px;
+  background: radial-gradient(circle, rgba(242, 232, 217, .16) 3.2px, transparent 3.8px) 0 0 / 22px 22px;
+  -webkit-mask: radial-gradient(circle at 70% 30%, #000 0, transparent 65%);
+  mask: radial-gradient(circle at 70% 30%, #000 0, transparent 65%);
+  transform: rotate(15deg);
+}
+.flip .tone { right: auto; left: -160px; }
+
+/* ---------- caption ---------- */
+.caption { position: absolute; top: var(--caption-top); left: var(--margin); right: var(--margin); z-index: 3; }
+.eyebrow {
+  display: flex; align-items: center; gap: 22px;
+  font: 700 34px/1 "M PLUS 1p", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--hanko);
+}
+.eyebrow::before { content: ""; width: 64px; height: 6px; background: var(--hanko); }
+h1 {
+  margin-top: 44px;
+  font: 400 124px/1.04 "Dela Gothic One", sans-serif; letter-spacing: -.01em;
+  text-wrap: balance;
+}
+h1 em { font-style: normal; color: var(--hanko); }
+/* Japanese breaks between phrases, not inside words. */
+:lang(ja) h1, :lang(ja) .sub { word-break: auto-phrase; line-break: strict; }
+.sub {
+  margin-top: 38px; max-width: var(--sub-width);
+  font: 500 44px/1.38 "M PLUS 1p", sans-serif; color: rgba(242, 232, 217, .74);
+  text-wrap: pretty;
+}
+
+/* ---------- manga panel ---------- */
+.panel {
+  position: absolute; left: 70px; right: 70px; top: var(--panel-top); bottom: calc(var(--h) - var(--panel-bottom));
+  clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%);
+  background: var(--paper);
+}
+.flip .panel { clip-path: polygon(0 0, 100% 3%, 100% 100%, 0 97%); }
+.panel-inner {
+  position: absolute; inset: 14px;
+  clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%);
+  background: var(--ink-2); overflow: hidden;
+}
+.flip .panel-inner { clip-path: polygon(0 0, 100% 3%, 100% 100%, 0 97%); }
+.speed { position: absolute; inset: 0; width: 100%; height: 100%; }
+.panel-tone {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle, rgba(236, 78, 51, .5) 4px, transparent 4.6px) 0 0 / 26px 26px;
+  -webkit-mask: linear-gradient(200deg, #000 0, transparent 45%);
+  mask: linear-gradient(200deg, #000 0, transparent 45%);
+}
+.flip .panel-tone { -webkit-mask: linear-gradient(160deg, #000 0, transparent 45%); mask: linear-gradient(160deg, #000 0, transparent 45%); }
+
+/* vertical Japanese lettering inside the panel, behind the phone */
+.tate {
+  position: absolute; top: 150px; left: 40px; writing-mode: vertical-rl;
+  font: 400 200px/1 "Zen Antique", serif; color: var(--paper); opacity: .16; letter-spacing: .04em;
+}
+.flip .tate { left: auto; right: 40px; }
+
+/* ---------- phone ---------- */
+.phone {
+  --s: calc(var(--phone-width) / var(--device-points));   /* px per device point */
+  position: absolute; z-index: 2; top: var(--phone-top);
+  left: calc(50% - var(--phone-width) / 2 - 22px + var(--phone-shift));
+  padding: 22px; border-radius: calc(var(--s) * var(--corner) + 22px);
+  background: linear-gradient(145deg, #3a3631, #0d0c0b 40%, #26231f);
+  box-shadow: 0 0 0 3px #4a453f, 0 60px 120px rgba(0, 0, 0, .65), 0 20px 40px rgba(0, 0, 0, .5);
+  transform: rotate(var(--tilt)); transform-origin: 50% 40%;
+}
+.flip .phone { left: calc(50% - var(--phone-width) / 2 - 22px - var(--phone-shift)); transform: rotate(calc(var(--tilt) * -1)); }
+.screen { position: relative; width: var(--phone-width); aspect-ratio: var(--aspect); border-radius: calc(var(--s) * var(--corner)); overflow: hidden; background: #000; }
+.screen img { display: block; width: 100%; height: 100%; }
+.island {
+  position: absolute; left: 50%; top: calc(var(--s) * 11); width: calc(var(--s) * 124); height: calc(var(--s) * 36);
+  transform: translateX(-50%); border-radius: 999px; background: #000;
+}
+
+/* ---------- hanko seal ---------- */
+.hanko {
+  position: absolute; z-index: 3; left: 96px; bottom: 120px; width: 150px; height: 150px;
+  border-radius: 18px; background: var(--hanko); color: #fff8ee;
+  display: grid; place-items: center; transform: rotate(-6deg);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  font: 400 92px/1 "Zen Antique", serif;
+}
+.hanko::after {
+  content: attr(data-n); position: absolute; right: 12px; bottom: 10px;
+  font: 700 24px/1 "M PLUS 1p", sans-serif; letter-spacing: .05em; opacity: .9;
+}
+.flip .hanko { left: auto; right: 96px; transform: rotate(6deg); }
+
+/* overflow check: render.py reads this flag */
+.overflow h1, .overflow .sub { outline: 6px solid magenta; }
+</style>
+</head>
+<body>
+<script>
+// Decorative Japanese per slide (same in every locale): lettering, seal.
+const DECOR = [
+  { tate: "わたしの書庫", seal: "庫" },
+  { tate: "縦に読む", seal: "縦" },
+  { tate: "続きから", seal: "続" },
+  { tate: "どこでも", seal: "持" },
+  { tate: "自分の本棚", seal: "棚" },
+  { tate: "読書の記録", seal: "録" },
+];
+
+const q = new URLSearchParams(location.search);
+const locale = q.get("l") || "en-US";
+const raw = q.get("raw") || "en";
+const only = q.get("n") ? Number(q.get("n")) : null;
+const ipad = q.get("device") === "ipad";
+document.documentElement.classList.toggle("ipad", ipad);
+const copy = (window.STRINGS || {})[locale];
+
+function speedLines(seed) {
+  // Radial speed lines from a focus behind the phone.
+  let s = seed * 9301 + 49297, out = "";
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const cx = 600, cy = 900, R = 2400;
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2 + rnd() * 0.02;
+    const sp = 0.003 + rnd() * 0.01, r0 = 520 + rnd() * 260;
+    const p = (ang, r) => `${(cx + Math.cos(ang) * r).toFixed(0)},${(cy + Math.sin(ang) * r).toFixed(0)}`;
+    out += `<path d="M ${p(a, r0)} L ${p(a - sp, R)} L ${p(a + sp, R)} Z"/>`;
+  }
+  return `<svg class="speed" viewBox="0 0 1180 1770" preserveAspectRatio="xMidYMid slice"><g fill="#f2e8d9" opacity=".07">${out}</g></svg>`;
+}
+
+function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
+// *word* in the copy is set in the seal colour.
+function rich(s) { return esc(s).replace(/\*(.+?)\*/g, "<em>$1</em>"); }
+
+function slide(n) {
+  const c = copy.slides[n - 1], d = DECOR[n - 1];
+  const el = document.createElement("section");
+  el.className = "slide" + (n % 2 === 0 ? " flip" : "");
+  el.lang = copy.lang || locale;
+  el.innerHTML = `
+    <div class="tone"></div>
+    <div class="caption">
+      <div class="eyebrow">${esc(c.eyebrow)}</div>
+      <h1>${rich(c.title)}</h1>
+      <p class="sub">${esc(c.sub)}</p>
+    </div>
+    <div class="panel"><div class="panel-inner">${speedLines(n)}<div class="panel-tone"></div><div class="tate">${d.tate}</div></div></div>
+    <div class="phone"><div class="screen"><img src="${ipad ? "raw-ipad" : "raw"}/${raw}/${String(n).padStart(2, "0")}.png"><div class="island"></div></div></div>
+    <div class="hanko" data-n="${String(n).padStart(2, "0")}">${d.seal}</div>`;
+  return el;
+}
+
+document.body.className = only ? "single" : q.has("check") ? "" : "sheet";
+for (let n = 1; n <= copy.slides.length; n++) {
+  if (only && n !== only) continue;
+  document.body.appendChild(slide(n));
+}
+
+// Long languages: shrink the headline, then the line under it, until the
+// caption clears the phone. Whatever still does not fit is flagged.
+function fits(el) {
+  const phone = el.querySelector(".phone").getBoundingClientRect();
+  const cap = el.querySelector(".caption").getBoundingClientRect();
+  const h1 = el.querySelector("h1");
+  return cap.bottom <= phone.top - 30 && h1.scrollWidth <= h1.clientWidth + 1;
+}
+document.fonts.ready.then(() => {
+  for (const el of document.querySelectorAll(".slide")) {
+    const h1 = el.querySelector("h1"), sub = el.querySelector(".sub");
+    for (let size = 124; !fits(el) && size >= 92; size -= 4) h1.style.fontSize = size + "px";
+    for (let size = 44; !fits(el) && size >= 38; size -= 2) sub.style.fontSize = size + "px";
+    const phone = el.querySelector(".phone").getBoundingClientRect();
+    const cap = el.querySelector(".caption").getBoundingClientRect();
+    const wide = h1.scrollWidth > h1.clientWidth + 1;
+    el.dataset.check = `${Math.round(cap.bottom)} ${Math.round(phone.top)} ${h1.scrollWidth} ${h1.clientWidth}`;
+    if (cap.bottom > phone.top - 30 || wide) el.classList.add("overflow");
+  }
+  document.title = document.querySelector(".overflow") ? "OVERFLOW" : "OK";
+});
+</script>
+</body>
+</html>
