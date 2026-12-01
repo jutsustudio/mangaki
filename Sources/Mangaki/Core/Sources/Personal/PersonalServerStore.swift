@@ -1,10 +1,12 @@
 import Foundation
 import Security
+import os
 
 /// Persists the user's list of personal manga servers (Komga) and their credentials. Non-secret config goes to
 /// `Application Support/Mangaki/personal-servers.json`; passwords go to
 /// Keychain.
 actor PersonalServerStore {
+    private static let log = Logger.mangaki("servers")
     private let fileManager = FileManager.default
 
     private let encoder: JSONEncoder = {
@@ -21,24 +23,29 @@ actor PersonalServerStore {
         }
     }
 
+    /// Every configured server. A missing file is an empty list; an
+    /// unreadable one is logged and also reads as empty, but `save`/`remove`
+    /// go through `load()` and refuse to overwrite it, so a decode bug can't
+    /// silently wipe the user's servers.
     func all() async -> [PersonalServerConfig] {
-        guard let url = try? configFileURL,
-              fileManager.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url),
-              let configs = try? decoder.decode([PersonalServerConfig].self, from: data) else {
+        do {
+            return try load()
+        } catch {
+            Self.log.error("personal-servers.json unreadable: \(error.localizedDescription, privacy: .public)")
             return []
         }
-        return configs
     }
 
     func save(_ config: PersonalServerConfig, password: String?) async throws {
-        var current = await all()
+        var current = try load()
         if let idx = current.firstIndex(where: { $0.id == config.id }) {
             current[idx] = config
         } else {
             current.append(config)
         }
-        try await write(current)
+        // Keychain first: a config on disk without its password would show
+        // up as a server that fails auth, while a stray Keychain item for a
+        // server that never got saved is harmless.
         // `nil` means "leave the stored password alone" (e.g. renaming a
         // server); an explicit empty string clears it.
         if let password {
@@ -48,12 +55,13 @@ actor PersonalServerStore {
                 try PasswordKeychain.set(password, for: config.id)
             }
         }
+        try write(current)
     }
 
     func remove(_ id: String) async throws {
-        var current = await all()
+        var current = try load()
         current.removeAll { $0.id == id }
-        try await write(current)
+        try write(current)
         PasswordKeychain.remove(id)
     }
 
@@ -63,7 +71,13 @@ actor PersonalServerStore {
         PasswordKeychain.get(id)
     }
 
-    private func write(_ configs: [PersonalServerConfig]) async throws {
+    private func load() throws -> [PersonalServerConfig] {
+        let url = try configFileURL
+        guard fileManager.fileExists(atPath: url.path) else { return [] }
+        return try decoder.decode([PersonalServerConfig].self, from: Data(contentsOf: url))
+    }
+
+    private func write(_ configs: [PersonalServerConfig]) throws {
         let url = try configFileURL
         let data = try encoder.encode(configs)
         try data.write(to: url, options: .atomic)
@@ -88,12 +102,20 @@ private enum PasswordKeychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Update in place, add only when missing. Remove-then-add lost the
+    /// password whenever the add failed. `AfterFirstUnlock` (not
+    /// `ThisDeviceOnly`) lets the item travel with an encrypted backup, so a
+    /// restored device keeps its servers' passwords.
     static func set(_ password: String, for account: String) throws {
-        remove(account)
-        var q = query(account)
-        q[kSecValueData] = Data(password.utf8)
-        q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(q as CFDictionary, nil)
+        let attributes: [CFString: Any] = [
+            kSecValueData: Data(password.utf8),
+            kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock
+        ]
+        var status = SecItemUpdate(query(account) as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query(account).merging(attributes) { _, new in new }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }

@@ -75,31 +75,14 @@ actor SourcesRepository {
 
     /// Drop a source row after its server was removed.
     ///
-    /// `manga.source_id` is declared `ON DELETE CASCADE`, so a plain DELETE
-    /// would take the whole cached catalogue with it — and through the
-    /// chapter / page / download_item / progress chains, every downloaded
-    /// chapter and reading bookmark too. A source that still owns manga is
-    /// therefore only disabled: the library survives re-adding the same
-    /// server, and the row disappears on the next removal after the
-    /// cached titles were evicted.
+    /// `manga.source_id` is `ON DELETE CASCADE`, so this takes the server's
+    /// cached catalogue, chapters, downloads and progress with it. That is the
+    /// intent: a re-added server gets a fresh id, so nothing could ever reach
+    /// those rows again. Call `DownloadCoordinator.removeAll(sourceID:)` first
+    /// so the chapter files go too.
     func delete(id: String) async throws {
         try await database.write { db in
-            let ownsManga = try Bool.fetchOne(
-                db,
-                sql: "SELECT EXISTS(SELECT 1 FROM manga WHERE source_id = ?)",
-                arguments: [id]
-            ) ?? false
-            if ownsManga {
-                try db.execute(
-                    sql: "UPDATE source SET enabled = 0 WHERE id = ?",
-                    arguments: [id]
-                )
-            } else {
-                try db.execute(
-                    sql: "DELETE FROM source WHERE id = ?",
-                    arguments: [id]
-                )
-            }
+            try db.execute(sql: "DELETE FROM source WHERE id = ?", arguments: [id])
         }
     }
 

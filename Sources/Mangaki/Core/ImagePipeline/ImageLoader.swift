@@ -28,6 +28,9 @@ final class ImageLoader {
         imageCache.countLimit = 120
         config.imageCache = imageCache
         config.isProgressiveDecodingEnabled = true
+        // Image requests carry a personal server's Basic header; keep it from
+        // following a redirect to another host.
+        (config.dataLoader as? DataLoader)?.delegate = RedirectAuthGuard.shared
         if config.dataCache == nil {
             Self.log.error("disk image cache unavailable — covers and pages will hit the network on every launch")
         }
@@ -75,7 +78,7 @@ enum MangakiImage {
         ImageProcessors.Resize(size: CGSize(width: 400, height: 600), unit: .pixels, contentMode: .aspectFill)
     ]
 
-    private static let userAgent = "Mozilla/5.0 (iPhone) Mangaki/0.1"
+    private static let userAgent = "Mozilla/5.0 (iPhone) Mangaki/\(AppInfo.version)"
 
     /// Identity of a personal server endpoint. The port is part of the key:
     /// two Komga instances can share a host and differ only by port.
@@ -140,7 +143,9 @@ enum MangakiImage {
     /// — for cover cards in Library/Browse/search where full resolution is
     /// wasted.
     static func thumbnailRequest(for url: URL) -> ImageRequest {
-        request(for: url, processors: thumbnailProcessors)
+        // Local covers are stored as absolute file URLs; the container path
+        // moves on reinstall/restore.
+        request(for: AppDirectories.rebase(url), processors: thumbnailProcessors)
     }
 
     /// Cover-DB string variant. Returns `nil` for nil/empty/unparsable URLs so

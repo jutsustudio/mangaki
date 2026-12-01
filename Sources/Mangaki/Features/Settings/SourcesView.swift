@@ -115,7 +115,7 @@ struct SourcesView: View {
             case .remove(let source):
                 return Alert(
                     title: Text(String(localized: "Remove server?")),
-                    message: Text(String(localized: "The app forgets \(source.name) and its password. Nothing on the server is deleted.")),
+                    message: Text(String(localized: "The app forgets \(source.name), its password and its downloaded chapters. Nothing on the server is deleted.")),
                     primaryButton: .destructive(Text(String(localized: "Remove"))) {
                         Task { await viewModel.uninstall(source.id) }
                     },
@@ -276,14 +276,16 @@ final class SourcesViewModel: ObservableObject {
         await refresh()
     }
 
-    /// Forget a personal server: its config and password go away, the
-    /// runtime instance is dropped from the registry, and the orphaned
-    /// `source` row is deleted. Nothing survives until the next launch, so
+    /// Forget a personal server: its downloads, config and password go away,
+    /// the runtime instance is dropped from the registry, and the `source`
+    /// row is deleted together with its cached titles. Nothing survives until the next launch, so
     /// there is no "restart required" step.
     func uninstall(_ sourceID: String) async {
         guard let deps, let server = servers[sourceID] else { return }
         do {
+            try await deps.downloadCoordinator.removeAll(sourceID: sourceID)
             try await deps.personalServerStore.remove(server.id)
+            (deps.sourceRegistry.source(id: sourceID) as? KomgaSource)?.unregisterImageHeaders()
             deps.sourceRegistry.unregister(id: sourceID)
             try await deps.sourcesRepository.delete(id: sourceID)
             await refresh()

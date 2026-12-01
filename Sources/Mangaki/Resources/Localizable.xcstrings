@@ -24711,79 +24711,79 @@
         }
       }
     },
-    "The app forgets %@ and its password. Nothing on the server is deleted." : {
+    "The app forgets %@, its password and its downloaded chapters. Nothing on the server is deleted." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App vergisst „%@“ und das Passwort. Auf dem Server wird nichts gelöscht."
+            "value" : "Die App vergisst „%@“, das Passwort und die heruntergeladenen Kapitel. Auf dem Server wird nichts gelöscht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app olvidará «%@» y su contraseña. No se eliminará nada del servidor."
+            "value" : "La app olvidará «%@», su contraseña y sus capítulos descargados. No se eliminará nada del servidor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app oubliera « %@ » et son mot de passe. Rien n’est supprimé sur le serveur."
+            "value" : "L’app oubliera « %@ », son mot de passe et ses chapitres téléchargés. Rien n’est supprimé sur le serveur."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aplikasi akan melupakan %@ dan kata sandinya. Tidak ada yang dihapus di server."
+            "value" : "Aplikasi akan melupakan %@, kata sandinya, dan bab yang diunduh. Tidak ada yang dihapus di server."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app dimenticherà %@ e la relativa password. Nulla sul server verrà eliminato."
+            "value" : "L’app dimenticherà %@, la relativa password e i capitoli scaricati. Nulla sul server verrà eliminato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリは %@ とパスワードを忘れます。サーバー上のデータは削除されません。"
+            "value" : "アプリは %@、パスワード、ダウンロード済みのチャプターを削除します。サーバー上のデータは削除されません。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aplikacja zapomni „%@” i hasło. Na serwerze nic nie zostanie usunięte."
+            "value" : "Aplikacja zapomni „%@”, hasło i pobrane rozdziały. Na serwerze nic nie zostanie usunięte."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app esquece %@ e a senha. Nada é excluído do servidor."
+            "value" : "O app esquece %@, a senha e os capítulos baixados. Nada é excluído do servidor."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Приложение забудет «%@» и пароль. На сервере ничего не удаляется."
+            "value" : "Приложение забудет «%@», пароль и скачанные главы. На сервере ничего не удаляется."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uygulama %@ ve parolasını unutur. Sunucuda hiçbir şey silinmez."
+            "value" : "Uygulama %@, parolasını ve indirilen bölümleri unutur. Sunucuda hiçbir şey silinmez."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Програма забуде «%@» і пароль. На сервері нічого не видаляється."
+            "value" : "Програма забуде «%@», пароль і завантажені розділи. На сервері нічого не видаляється."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ứng dụng sẽ quên %@ và mật khẩu của nó. Không có gì trên máy chủ bị xóa."
+            "value" : "Ứng dụng sẽ quên %@, mật khẩu và các chương đã tải xuống. Không có gì trên máy chủ bị xóa."
           }
         }
       }

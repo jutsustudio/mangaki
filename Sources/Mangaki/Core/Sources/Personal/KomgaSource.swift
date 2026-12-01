@@ -30,19 +30,26 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         self.password = password
         self.transport = SourceTransport(session: SourceSessionFactory.make(headers: [
             "Accept": "application/json",
-            "User-Agent": "Mangaki/0.1 (iOS) KomgaClient"
+            "User-Agent": "Mangaki/\(AppInfo.version) (iOS) KomgaClient"
         ]))
+    }
 
-        // Cover/page images are loaded by Nuke, not by this URLSession, and
-        // the URLs themselves deliberately carry no credentials. Register the
-        // Basic header per endpoint so `MangakiImage` can attach it.
-        if let auth = authHeader(), let host = config.baseURL.host, !host.isEmpty {
-            MangakiImage.registerHeaders(
-                ["Authorization": auth],
-                forHost: host,
-                port: config.baseURL.port
-            )
-        }
+    /// Cover/page images are loaded by Nuke, not by this URLSession, and the
+    /// URLs deliberately carry no credentials, so the Basic header is
+    /// registered per endpoint for `MangakiImage` to attach. Kept out of
+    /// `init` so a throwaway probe (the "Test connection" button) can't
+    /// replace the header of an already-saved server on the same endpoint.
+    // note: two servers on one host:port share a registration slot; removing
+    // one drops the other's image auth until the next launch. Upgrade path:
+    // key the registry by source id and resolve it from the image URL prefix.
+    func registerImageHeaders() {
+        guard let auth = authHeader(), let host = baseURL.host, !host.isEmpty else { return }
+        MangakiImage.registerHeaders(["Authorization": auth], forHost: host, port: baseURL.port)
+    }
+
+    func unregisterImageHeaders() {
+        guard let host = baseURL.host, !host.isEmpty else { return }
+        MangakiImage.unregisterHeaders(forHost: host, port: baseURL.port)
     }
 
     // MARK: - MangaSource

@@ -24,7 +24,7 @@ actor PageRepository {
                 chapterID: record.chapterID,
                 pageIndex: record.pageIndex,
                 remoteURL: record.remoteURL.flatMap(URL.init(string:)),
-                localPath: record.localPath.flatMap(URL.init(fileURLWithPath:)),
+                localPath: record.localPath.map { AppDirectories.resolve(storedPath: $0) },
                 width: record.width,
                 height: record.height
             )
@@ -68,7 +68,7 @@ actor PageRepository {
                     chapterID: chapterID,
                     pageIndex: page.pageIndex,
                     remoteURL: page.remoteURL?.absoluteString,
-                    localPath: page.localPath?.path ?? existingPaths[page.id],
+                    localPath: page.localPath.map(AppDirectories.storedPath(for:)) ?? existingPaths[page.id],
                     width: page.width,
                     height: page.height
                 )

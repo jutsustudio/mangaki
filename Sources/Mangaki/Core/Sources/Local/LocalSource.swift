@@ -44,129 +44,118 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
     }
 
     private func importCBZ(at sourceURL: URL) throws -> MangaSummary {
-        let remoteID = UUID().uuidString
-        let mangaDir = try makeMangaDirectory(remoteID: remoteID)
-        let chapterDir = mangaDir.appendingPathComponent("chapter-1", isDirectory: true)
-        try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
+        try withNewMangaDirectory { remoteID, mangaDir, chapterDir in
+            let archive = try Archive(url: sourceURL, accessMode: .read)
+            let imagePaths = imagePaths(in: archive).sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
 
-        let archive = try Archive(url: sourceURL, accessMode: .read)
-        let imagePaths = imagePaths(in: archive).sorted {
-            $0.localizedStandardCompare($1) == .orderedAscending
+            // Generated names instead of `lastPathComponent`: `chapter1/01.jpg`
+            // and `chapter2/01.jpg` used to both become `01.jpg`, so the second
+            // extract overwrote the first and the manifest listed a page twice.
+            var extractedImages: [String] = []
+            for (index, path) in imagePaths.enumerated() {
+                guard let entry = archive[path] else { continue }
+                let ext = (path as NSString).pathExtension
+                let fileName = String(format: "%04d.%@", index + 1, ext)
+                let dest = chapterDir.appendingPathComponent(fileName)
+                _ = try archive.extract(entry, to: dest)
+                extractedImages.append(fileName)
+            }
+
+            guard !extractedImages.isEmpty else {
+                throw SourceError.fileCorrupted(reason: String(localized: "Archive contains no images"))
+            }
+
+            return try makeSummary(
+                title: sourceURL.deletingPathExtension().lastPathComponent,
+                remoteID: remoteID,
+                mangaDir: mangaDir,
+                chapterDir: chapterDir,
+                pages: extractedImages
+            )
         }
-
-        // Generated names instead of `lastPathComponent`: `chapter1/01.jpg`
-        // and `chapter2/01.jpg` used to both become `01.jpg`, so the second
-        // extract overwrote the first and the manifest listed a page twice.
-        var extractedImages: [String] = []
-        for (index, path) in imagePaths.enumerated() {
-            guard let entry = archive[path] else { continue }
-            let ext = (path as NSString).pathExtension
-            let fileName = String(format: "%04d.%@", index + 1, ext)
-            let dest = chapterDir.appendingPathComponent(fileName)
-            _ = try archive.extract(entry, to: dest)
-            extractedImages.append(fileName)
-        }
-
-        guard !extractedImages.isEmpty else {
-            try? fileManager.removeItem(at: mangaDir)
-            throw SourceError.fileCorrupted(reason: String(localized: "Archive contains no images"))
-        }
-
-        return try makeSummary(
-            title: sourceURL.deletingPathExtension().lastPathComponent,
-            remoteID: remoteID,
-            mangaDir: mangaDir,
-            chapterDir: chapterDir,
-            pages: extractedImages
-        )
     }
 
     private func importEPUB(at sourceURL: URL) throws -> MangaSummary {
-        // EPUB import — simplified: treat as one chapter, extract images from OEBPS folder.
-        // Full EPUB navigation (OPF parsing, NCX/NAV) is not implemented yet.
-        let remoteID = UUID().uuidString
-        let mangaDir = try makeMangaDirectory(remoteID: remoteID)
-        let chapterDir = mangaDir.appendingPathComponent("chapter-1", isDirectory: true)
-        try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
+        try withNewMangaDirectory { remoteID, mangaDir, chapterDir in
+            // EPUB import — simplified: treat as one chapter, extract images from OEBPS folder.
+            // Full EPUB navigation (OPF parsing, NCX/NAV) is not implemented yet.
 
-        let archive = try Archive(url: sourceURL, accessMode: .read)
-        var extractedImages: [String] = []
-        var counter = 0
-        for entry in archive {
-            let lower = entry.path.lowercased()
-            guard lower.hasSuffix(".jpg") || lower.hasSuffix(".jpeg") || lower.hasSuffix(".png") || lower.hasSuffix(".webp") else { continue }
-            counter += 1
-            let ext = (entry.path as NSString).pathExtension
-            let fileName = String(format: "%04d.%@", counter, ext)
-            let dest = chapterDir.appendingPathComponent(fileName)
-            _ = try archive.extract(entry, to: dest)
-            extractedImages.append(fileName)
+            let archive = try Archive(url: sourceURL, accessMode: .read)
+            var extractedImages: [String] = []
+            var counter = 0
+            for entry in archive {
+                let lower = entry.path.lowercased()
+                guard lower.hasSuffix(".jpg") || lower.hasSuffix(".jpeg") || lower.hasSuffix(".png") || lower.hasSuffix(".webp") else { continue }
+                counter += 1
+                let ext = (entry.path as NSString).pathExtension
+                let fileName = String(format: "%04d.%@", counter, ext)
+                let dest = chapterDir.appendingPathComponent(fileName)
+                _ = try archive.extract(entry, to: dest)
+                extractedImages.append(fileName)
+            }
+
+            guard !extractedImages.isEmpty else {
+                throw SourceError.fileCorrupted(reason: String(localized: "EPUB contains no images"))
+            }
+
+            return try makeSummary(
+                title: sourceURL.deletingPathExtension().lastPathComponent,
+                remoteID: remoteID,
+                mangaDir: mangaDir,
+                chapterDir: chapterDir,
+                pages: extractedImages
+            )
         }
-
-        guard !extractedImages.isEmpty else {
-            try? fileManager.removeItem(at: mangaDir)
-            throw SourceError.fileCorrupted(reason: String(localized: "EPUB contains no images"))
-        }
-
-        return try makeSummary(
-            title: sourceURL.deletingPathExtension().lastPathComponent,
-            remoteID: remoteID,
-            mangaDir: mangaDir,
-            chapterDir: chapterDir,
-            pages: extractedImages
-        )
     }
 
     private func importPDF(at sourceURL: URL) throws -> MangaSummary {
-        // Render each PDF page to PNG at import time.
-        let remoteID = UUID().uuidString
-        let mangaDir = try makeMangaDirectory(remoteID: remoteID)
-        let chapterDir = mangaDir.appendingPathComponent("chapter-1", isDirectory: true)
-        try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
+        try withNewMangaDirectory { remoteID, mangaDir, chapterDir in
+            // Render each PDF page to PNG at import time.
 
-        guard let pdfDoc = CGPDFDocument(sourceURL as CFURL), pdfDoc.numberOfPages > 0 else {
-            try? fileManager.removeItem(at: mangaDir)
-            throw SourceError.fileCorrupted(reason: String(localized: "Failed to read PDF"))
-        }
-        let scale: CGFloat = 2.0  // ~2x for retina; readers handle their own downsampling
-        var extractedImages: [String] = []
-        for pageNumber in 1...pdfDoc.numberOfPages {
-            // Each iteration creates a full-page UIImage + CGImage. Without a
-            // pool they accumulate until the import finishes and can trip the
-            // memory watcher on long PDFs.
-            try autoreleasepool {
-                guard let page = pdfDoc.page(at: pageNumber) else { return }
-                let mediaBox = page.getBoxRect(.mediaBox)
-                let pixelSize = CGSize(width: mediaBox.width * scale, height: mediaBox.height * scale)
-                let renderer = UIGraphicsImageRenderer(size: pixelSize)
-                let image = renderer.image { ctx in
-                    let cg = ctx.cgContext
-                    cg.setFillColor(UIColor.white.cgColor)
-                    cg.fill(CGRect(origin: .zero, size: pixelSize))
-                    cg.translateBy(x: 0, y: pixelSize.height)
-                    cg.scaleBy(x: scale, y: -scale)
-                    cg.drawPDFPage(page)
-                }
-                guard let data = image.pngData() else { return }
-                let fileName = String(format: "%04d.png", pageNumber)
-                try data.write(to: chapterDir.appendingPathComponent(fileName))
-                extractedImages.append(fileName)
+            guard let pdfDoc = CGPDFDocument(sourceURL as CFURL), pdfDoc.numberOfPages > 0 else {
+                throw SourceError.fileCorrupted(reason: String(localized: "Failed to read PDF"))
             }
-        }
+            let scale: CGFloat = 2.0  // ~2x for retina; readers handle their own downsampling
+            var extractedImages: [String] = []
+            for pageNumber in 1...pdfDoc.numberOfPages {
+                // Each iteration creates a full-page UIImage + CGImage. Without a
+                // pool they accumulate until the import finishes and can trip the
+                // memory watcher on long PDFs.
+                try autoreleasepool {
+                    guard let page = pdfDoc.page(at: pageNumber) else { return }
+                    let mediaBox = page.getBoxRect(.mediaBox)
+                    let pixelSize = CGSize(width: mediaBox.width * scale, height: mediaBox.height * scale)
+                    let renderer = UIGraphicsImageRenderer(size: pixelSize)
+                    let image = renderer.image { ctx in
+                        let cg = ctx.cgContext
+                        cg.setFillColor(UIColor.white.cgColor)
+                        cg.fill(CGRect(origin: .zero, size: pixelSize))
+                        cg.translateBy(x: 0, y: pixelSize.height)
+                        cg.scaleBy(x: scale, y: -scale)
+                        cg.drawPDFPage(page)
+                    }
+                    guard let data = image.pngData() else { return }
+                    let fileName = String(format: "%04d.png", pageNumber)
+                    try data.write(to: chapterDir.appendingPathComponent(fileName))
+                    extractedImages.append(fileName)
+                }
+            }
 
-        guard !extractedImages.isEmpty else {
-            try? fileManager.removeItem(at: mangaDir)
-            throw SourceError.fileCorrupted(reason: String(localized: "Failed to extract PDF pages"))
-        }
+            guard !extractedImages.isEmpty else {
+                throw SourceError.fileCorrupted(reason: String(localized: "Failed to extract PDF pages"))
+            }
 
-        let title = sourceURL.deletingPathExtension().lastPathComponent
-        return try makeSummary(
-            title: title,
-            remoteID: remoteID,
-            mangaDir: mangaDir,
-            chapterDir: chapterDir,
-            pages: extractedImages
-        )
+            let title = sourceURL.deletingPathExtension().lastPathComponent
+            return try makeSummary(
+                title: title,
+                remoteID: remoteID,
+                mangaDir: mangaDir,
+                chapterDir: chapterDir,
+                pages: extractedImages
+            )
+        }
     }
 
     // MARK: - MangaSource
@@ -256,6 +245,43 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
     }
 
     // MARK: - Internals
+
+    /// Runs an importer inside a fresh `<uuid>/chapter-1` directory and
+    /// removes the whole title directory if it throws, so a corrupt archive
+    /// or a full disk doesn't leave a half-extracted orphan behind.
+    private func withNewMangaDirectory<T>(
+        _ body: (_ remoteID: String, _ mangaDir: URL, _ chapterDir: URL) throws -> T
+    ) throws -> T {
+        let remoteID = UUID().uuidString
+        let mangaDir = try makeMangaDirectory(remoteID: remoteID)
+        do {
+            let chapterDir = mangaDir.appendingPathComponent("chapter-1", isDirectory: true)
+            try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
+            return try body(remoteID, mangaDir, chapterDir)
+        } catch {
+            try? fileManager.removeItem(at: mangaDir)
+            throw error
+        }
+    }
+
+    /// Delete imported titles that are no longer in the library. Imports
+    /// live only here (the original file stays wherever the user picked it
+    /// from), so without this every removed title kept its full extracted
+    /// copy forever. Directories younger than `minimumAge` are skipped: an
+    /// import may still be between extracting and the library insert.
+    func removeImports(keeping remoteIDs: Set<String>, minimumAge: TimeInterval = 600) {
+        guard let root = try? rootDirectory,
+              let entries = try? fileManager.contentsOfDirectory(
+                  at: root, includingPropertiesForKeys: [.creationDateKey]
+              )
+        else { return }
+        let cutoff = Date().addingTimeInterval(-minimumAge)
+        for entry in entries where !remoteIDs.contains(entry.lastPathComponent) {
+            let created = (try? entry.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            guard created < cutoff else { continue }
+            try? fileManager.removeItem(at: entry)
+        }
+    }
 
     /// Creates (if needed) the per-title directory that holds the manifest and
     /// chapter folders.

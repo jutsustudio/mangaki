@@ -63,6 +63,52 @@ enum SourceSessionFactory {
         let config = URLSessionConfiguration.default
         config.httpAdditionalHeaders = headers
         config.timeoutIntervalForRequest = timeout
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: RedirectAuthGuard.shared, delegateQueue: nil)
+    }
+}
+
+/// Strips `Authorization` when a redirect leaves the original origin
+/// (scheme + host + port). URLSession copies request headers onto the
+/// redirected request, so a server — or anything in front of it — that
+/// answers 302 to another host would otherwise receive the Basic credentials.
+/// Shared by source sessions and Nuke's data loader.
+final class RedirectAuthGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    static let shared = RedirectAuthGuard()
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(Self.sanitized(request, from: task.originalRequest?.url ?? response.url))
+    }
+
+    static func sanitized(_ request: URLRequest, from original: URL?) -> URLRequest {
+        guard let original, let target = request.url, !keepsAuth(from: original, to: target) else { return request }
+        var copy = request
+        copy.setValue(nil, forHTTPHeaderField: "Authorization")
+        return copy
+    }
+
+    /// Same origin, or the same host upgraded from plain http on 80 to
+    /// https on 443 (a reverse proxy forcing TLS) — credentials only get
+    /// safer on that hop.
+    static func keepsAuth(from a: URL, to b: URL) -> Bool {
+        guard a.host?.lowercased() == b.host?.lowercased() else { return false }
+        let from = (a.scheme?.lowercased(), effectivePort(a))
+        let to = (b.scheme?.lowercased(), effectivePort(b))
+        if from == to { return true }
+        return from == ("http", 80) && to == ("https", 443)
+    }
+
+    private static func effectivePort(_ url: URL) -> Int? {
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "http": return 80
+        case "https": return 443
+        default: return nil
+        }
     }
 }

@@ -126,7 +126,7 @@ struct PersonalServerDetailSheet: View {
             ) {
                 Button(String(localized: "Remove"), role: .destructive, action: onRemove)
             } message: {
-                Text(String(localized: "The app forgets \(server.name) and its password. Nothing on the server is deleted."))
+                Text(String(localized: "The app forgets \(server.name), its password and its downloaded chapters. Nothing on the server is deleted."))
             }
         }
         .preferredColorScheme(.dark)

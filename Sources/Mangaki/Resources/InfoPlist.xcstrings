@@ -247,6 +247,84 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Privacy - Local Network Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki verbindet sich mit Manga-Servern in deinem lokalen Netzwerk, die du selbst hinzufügst, z. B. Komga."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki se conecta a los servidores de manga de tu red local que tú añades, como Komga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki se connecte aux serveurs de manga de votre réseau local que vous ajoutez, comme Komga."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki terhubung ke server manga di jaringan lokal yang kamu tambahkan sendiri, seperti Komga."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki si connette ai server manga della tua rete locale che aggiungi tu, come Komga."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki は、あなたが追加したローカルネットワーク上のマンガサーバー（Komga など）に接続します。"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki łączy się z dodanymi przez Ciebie serwerami mangi w sieci lokalnej, np. Komga."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mangaki se conecta aos servidores de mangá da sua rede local que você adiciona, como o Komga."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki подключается к добавленным вами манга-серверам в локальной сети, например Komga."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki, yerel ağındaki eklediğin manga sunucularına (ör. Komga) bağlanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki підключається до доданих вами манга-серверів у локальній мережі, наприклад Komga."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mangaki kết nối với các máy chủ manga trong mạng cục bộ mà bạn thêm vào, như Komga."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

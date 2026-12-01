@@ -262,13 +262,16 @@ actor ChapterRepository {
         var broken: [String] = []
         for (chapterID, entry) in files {
             if !entry.pagePaths.isEmpty {
-                let allPresent = entry.pagePaths.allSatisfy { fileManager.fileExists(atPath: $0) }
+                let allPresent = entry.pagePaths.allSatisfy {
+                    fileManager.fileExists(atPath: AppDirectories.resolve(storedPath: $0).path)
+                }
                 if !allPresent { broken.append(chapterID) }
                 continue
             }
             // No page rows to check — fall back to the directory the
             // coordinator recorded on completion.
-            if let directory = entry.directory, fileManager.fileExists(atPath: directory) {
+            if let directory = entry.directory,
+               fileManager.fileExists(atPath: AppDirectories.resolve(storedPath: directory).path) {
                 continue
             }
             broken.append(chapterID)

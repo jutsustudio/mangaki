@@ -100,6 +100,23 @@ actor MangaRepository {
         }
     }
 
+    /// Drop a source's titles that are not in the library and return the
+    /// remote ids of the ones that are. Used for Local imports, whose rows
+    /// are worthless once their files are pruned.
+    func pruneOutsideLibrary(sourceID: String) async throws -> Set<String> {
+        try await database.write { db in
+            try db.execute(
+                sql: "DELETE FROM manga WHERE source_id = ? AND in_library = 0",
+                arguments: [sourceID]
+            )
+            return Set(try String.fetchAll(
+                db,
+                sql: "SELECT remote_id FROM manga WHERE source_id = ?",
+                arguments: [sourceID]
+            ))
+        }
+    }
+
     func library() async throws -> [MangaRecord] {
         try await database.read { db in
             try MangaRecord

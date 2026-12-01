@@ -231,6 +231,21 @@ actor DownloadCoordinator {
         try await removeItems(withIDs: itemIDs)
     }
 
+    /// Every download of one source, files included — run before a personal
+    /// server is removed. Its manga rows go with the source (cascade), and
+    /// without this the chapter files would stay on disk with nothing able
+    /// to open them.
+    func removeAll(sourceID: String) async throws {
+        let items: [DownloadItemRecord] = try await database.read { db in
+            try DownloadItemRecord.fetchAll(db, sql: """
+                SELECT download_item.* FROM download_item
+                JOIN manga ON manga.id = download_item.manga_id
+                WHERE manga.source_id = ?
+            """, arguments: [sourceID])
+        }
+        try await removeItems(items)
+    }
+
     /// Bulk: remove all items with the given status, files included.
     func clearAll(status: DownloadStatus) async throws {
         let items: [DownloadItemRecord] = try await database.read { db in
@@ -643,7 +658,7 @@ actor DownloadCoordinator {
                         remote_url = COALESCE(excluded.remote_url, page.remote_url)
                 """, arguments: [
                     page.id, page.chapterID, page.pageIndex,
-                    page.remoteURL?.absoluteString, local.path,
+                    page.remoteURL?.absoluteString, AppDirectories.storedPath(for: local),
                     page.width, page.height,
                 ])
             }
@@ -702,7 +717,7 @@ actor DownloadCoordinator {
             guard db.changesCount > 0 else { return false }
             try db.execute(sql: """
                 UPDATE chapter SET download_status = ?, download_local_path = ? WHERE id = ?
-            """, arguments: [DownloadStatus.completed.rawValue, chapterDir.path, item.chapterID])
+            """, arguments: [DownloadStatus.completed.rawValue, AppDirectories.storedPath(for: chapterDir), item.chapterID])
             return true
         }
     }
@@ -956,7 +971,7 @@ actor DownloadCoordinator {
                     WHERE download_status = ? AND download_local_path IS NOT NULL
                 """, arguments: [DownloadStatus.completed.rawValue])
                 for path in completedPaths {
-                    paths.insert(URL(fileURLWithPath: path).standardizedFileURL.path)
+                    paths.insert(AppDirectories.resolve(storedPath: path).standardizedFileURL.path)
                 }
                 return paths
             }

@@ -75,7 +75,8 @@ final class AppDependencies: ObservableObject {
             try await database.open()
 
             // Local is always present — it's the file-import path.
-            sourceRegistry.register(LocalSource())
+            let localSource = LocalSource()
+            sourceRegistry.register(localSource)
 
             // Personal manga servers (Komga) configured by the
             // user: clients for their own self-hosted libraries.
@@ -84,7 +85,9 @@ final class AppDependencies: ObservableObject {
                 let password = personalServerStore.password(for: config.id)
                 switch config.kind {
                 case .komga:
-                    sourceRegistry.register(KomgaSource(config: config, password: password))
+                    let source = KomgaSource(config: config, password: password)
+                    source.registerImageHeaders()
+                    sourceRegistry.register(source)
                 }
                 runtimeDescriptors.append(SourceDescriptor(
                     id: config.sourceID,
@@ -100,7 +103,6 @@ final class AppDependencies: ObservableObject {
                     nsfw: false,
                     enabledByDefault: false
                 ))
-                NSLog("[Mangaki][server] registered \(config.sourceID) (\(config.name))")
             }
 
             // Seed/refresh source descriptors in the DB so the Sources screen
@@ -143,6 +145,14 @@ final class AppDependencies: ObservableObject {
                 }
             } catch {
                 log.error("download reconcile failed: \(error.localizedDescription, privacy: .public)")
+            }
+
+            // Imported files of titles removed from the library.
+            do {
+                let kept = try await mangaRepository.pruneOutsideLibrary(sourceID: localSource.id)
+                localSource.removeImports(keeping: kept)
+            } catch {
+                log.error("local import cleanup failed: \(error.localizedDescription, privacy: .public)")
             }
 
             await downloadCoordinator.resume()

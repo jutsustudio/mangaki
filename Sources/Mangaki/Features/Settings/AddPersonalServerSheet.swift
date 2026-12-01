@@ -232,7 +232,9 @@ struct AddPersonalServerSheet: View {
                 // app restart.
                 switch kind {
                 case .komga:
-                    deps.sourceRegistry.register(KomgaSource(config: config, password: pwd))
+                    let source = KomgaSource(config: config, password: pwd)
+                    source.registerImageHeaders()
+                    deps.sourceRegistry.register(source)
                 }
                 // Persist enabled-state so the Sources screen keeps it toggled on.
                 _ = try? await deps.sourcesRepository.upsertDescriptor(SourceDescriptor(

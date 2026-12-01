@@ -55,7 +55,9 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIApplicationSupportsIndirectInputEvents: true
         LSSupportsOpeningDocumentsInPlace: true
-        UIFileSharingEnabled: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Mangaki connects to manga servers you add on your local network, such as Komga.
         UIBackgroundModes:
           - fetch
           - processing
