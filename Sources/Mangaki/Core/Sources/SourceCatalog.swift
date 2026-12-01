@@ -1,14 +1,11 @@
 import Foundation
 
-/// Builds the "which sources does this device have" list that both the
-/// Sources screen and the onboarding picker render.
+/// The sources this device has, rendered by both the Sources screen and the
+/// onboarding picker: the caller's descriptors plus the user's personal servers.
+/// Duplicate ids collapse onto the later, more specific entry.
 ///
-/// The catalog is the union of the caller's descriptors (Local) and the
-/// user's personal servers. Duplicate ids collapse onto the later, more
-/// specific entry, so a source can't appear twice.
-///
-/// Deliberately database-free: seeding rows and applying the user's order are
-/// caller policy. The Sources screen does both; onboarding must not write at all.
+/// Database-free on purpose: seeding rows and applying the user's order are caller
+/// policy, and onboarding must not write at all.
 struct SourceCatalog {
     @MainActor
     static func load(
@@ -32,7 +29,6 @@ struct SourceCatalog {
                 id: config.sourceID, name: config.name,
                 baseURL: config.baseURL.absoluteString,
                 enabled: registry.isEnabled(config.sourceID), iconURL: nil,
-                // Address and user.
                 description: ([config.kind.displayName, config.baseURL.hostWithPort] + [config.username].compactMap { $0 })
                     .joined(separator: " · "),
                 language: "any", nsfw: false, config: nil, lastSyncAt: nil
@@ -42,10 +38,8 @@ struct SourceCatalog {
         return Array(byID.values)
     }
 
-    /// Local stays pinned first. Everything else follows the persisted
-    /// `display_order`; rows that aren't in the map yet (a freshly added
-    /// server, before its row is seeded) fall through to the alphabetical
-    /// tail so they still show up.
+    /// Local stays pinned first, the rest follow the persisted `display_order`. Rows
+    /// missing from the map (a new server not yet seeded) go to the alphabetical tail.
     static func sortByDisplayOrder(_ rows: [SourceRecord], order: [String: Int]) -> [SourceRecord] {
         rows.sorted { a, b in
             if a.id == SourceID.localRawValue { return true }

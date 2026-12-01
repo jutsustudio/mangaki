@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// A subtle shimmering placeholder used to fill space while content loads.
-/// Cheap to render (single moving gradient overlay), reused across feature
-/// surfaces (manga detail, future browse/library loading states).
+/// Shimmering loading placeholder; one moving gradient overlay keeps it cheap.
 struct SkeletonShape<S: Shape>: View {
     let shape: S
     @State private var phase: CGFloat = -1
@@ -30,9 +28,7 @@ struct SkeletonShape<S: Shape>: View {
             .clipShape(shape)
             .onAppear(perform: startAnimating)
             .onDisappear {
-                // Drop the repeating animation; the next appearance starts
-                // from -1 again (previously phase was already 1, so the
-                // shimmer never restarted).
+                // Drop the repeating animation so the next appearance restarts from -1.
                 phase = -1
             }
     }
@@ -46,7 +42,6 @@ struct SkeletonShape<S: Shape>: View {
 }
 
 extension SkeletonShape where S == RoundedRectangle {
-    /// Convenience — most placeholders are rounded rectangles.
     static func rect(cornerRadius: CGFloat = 4) -> SkeletonShape<RoundedRectangle> {
         SkeletonShape<RoundedRectangle>(shape: RoundedRectangle(cornerRadius: cornerRadius))
     }

@@ -2,10 +2,9 @@ import XCTest
 import GRDB
 @testable import Mangaki
 
-/// Chapters stayed unread after being read: the read flag was only set when
-/// the reader reported the last page as current, which a webtoon's short
-/// final panel or a swipe into the next chapter never did. These tests pin
-/// the rules now owned by `ReadingTracker` and `ReadingRepository`.
+/// The read flag must be set even when the reader never reports the last page as
+/// current (a webtoon's short final panel, a swipe into the next chapter). These
+/// tests pin the rules owned by `ReadingTracker` and `ReadingRepository`.
 @MainActor
 final class ReadTrackingTests: XCTestCase {
     private let mangaID = "local:m1"

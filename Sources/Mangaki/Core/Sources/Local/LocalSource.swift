@@ -16,12 +16,11 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
         get throws { try AppDirectories.url(AppDirectories.localImports, excludeFromBackup: true) }
     }
 
-    // MARK: - Import API (used by Files.app import flow)
+    // MARK: - Import API
 
     func importFile(at url: URL) async throws -> MangaSummary {
-        // Unzipping a 500 MB CBZ or rendering a 300-page PDF is seconds of
-        // synchronous CPU/IO. Running it on the cooperative pool stalls every
-        // other async task (image decoding, DB, UI work).
+        // Unzipping a large CBZ or rendering a PDF is seconds of blocking CPU/IO; on the
+        // cooperative pool it would stall every other async task.
         try await Task.detached(priority: .utility) {
             try self.importFileSync(at: url)
         }.value
@@ -50,9 +49,8 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
                 $0.localizedStandardCompare($1) == .orderedAscending
             }
 
-            // Generated names instead of `lastPathComponent`: `chapter1/01.jpg`
-            // and `chapter2/01.jpg` used to both become `01.jpg`, so the second
-            // extract overwrote the first and the manifest listed a page twice.
+            // Generated names: `lastPathComponent` would collide for `chapter1/01.jpg`
+            // and `chapter2/01.jpg`, overwriting one page and listing the other twice.
             var extractedImages: [String] = []
             for (index, path) in imagePaths.enumerated() {
                 guard let entry = archive[path] else { continue }
@@ -79,9 +77,8 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
 
     private func importEPUB(at sourceURL: URL) throws -> MangaSummary {
         try withNewMangaDirectory { remoteID, mangaDir, chapterDir in
-            // EPUB import — simplified: treat as one chapter, extract images from OEBPS folder.
-            // Full EPUB navigation (OPF parsing, NCX/NAV) is not implemented yet.
-
+            // note: one chapter of every image in the archive; no OPF/NCX/NAV parsing, so
+            // reading order is archive order. Upgrade path: parse the spine.
             let archive = try Archive(url: sourceURL, accessMode: .read)
             var extractedImages: [String] = []
             var counter = 0
@@ -112,17 +109,14 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
 
     private func importPDF(at sourceURL: URL) throws -> MangaSummary {
         try withNewMangaDirectory { remoteID, mangaDir, chapterDir in
-            // Render each PDF page to PNG at import time.
-
             guard let pdfDoc = CGPDFDocument(sourceURL as CFURL), pdfDoc.numberOfPages > 0 else {
                 throw SourceError.fileCorrupted(reason: String(localized: "Failed to read PDF"))
             }
-            let scale: CGFloat = 2.0  // ~2x for retina; readers handle their own downsampling
+            let scale: CGFloat = 2.0  // ~2x retina; readers downsample themselves
             var extractedImages: [String] = []
             for pageNumber in 1...pdfDoc.numberOfPages {
-                // Each iteration creates a full-page UIImage + CGImage. Without a
-                // pool they accumulate until the import finishes and can trip the
-                // memory watcher on long PDFs.
+                // Without a pool, full-page images pile up until the import ends and can
+                // trip the memory watcher on long PDFs.
                 try autoreleasepool {
                     guard let page = pdfDoc.page(at: pageNumber) else { return }
                     let mediaBox = page.getBoxRect(.mediaBox)
@@ -176,7 +170,7 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
     }
 
     func mangaDetails(slug: String) async throws -> MangaDetails {
-        // For local: slug = remoteID
+        // Local slug is the remoteID.
         let manifest = try readManifest(remoteID: slug)
         let summary = summary(forManifest: manifest)
         return MangaDetails(
@@ -211,7 +205,7 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
     }
 
     func pages(chapterID: String) async throws -> [PageDTO] {
-        // chapterID = "{sourceID}:{mangaRemoteID}:{chapterRemoteID}"
+        // "{sourceID}:{mangaRemoteID}:{chapterRemoteID}"
         guard let (_, remote) = MangaSummary.decompose(chapterID, knownSourceIDs: [id]) else {
             throw SourceError.notFound
         }
@@ -246,9 +240,8 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
 
     // MARK: - Internals
 
-    /// Runs an importer inside a fresh `<uuid>/chapter-1` directory and
-    /// removes the whole title directory if it throws, so a corrupt archive
-    /// or a full disk doesn't leave a half-extracted orphan behind.
+    /// Runs an importer in a fresh `<uuid>/chapter-1` directory and removes the title
+    /// directory on failure, so a corrupt archive or full disk leaves no orphan.
     private func withNewMangaDirectory<T>(
         _ body: (_ remoteID: String, _ mangaDir: URL, _ chapterDir: URL) throws -> T
     ) throws -> T {
@@ -264,11 +257,9 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
         }
     }
 
-    /// Delete imported titles that are no longer in the library. Imports
-    /// live only here (the original file stays wherever the user picked it
-    /// from), so without this every removed title kept its full extracted
-    /// copy forever. Directories younger than `minimumAge` are skipped: an
-    /// import may still be between extracting and the library insert.
+    /// Deletes imported titles no longer in the library; the extracted copy lives only
+    /// here. Directories younger than `minimumAge` seconds are skipped: an import may
+    /// still be between extracting and the library insert.
     func removeImports(keeping remoteIDs: Set<String>, minimumAge: TimeInterval = 600) {
         guard let root = try? rootDirectory,
               let entries = try? fileManager.contentsOfDirectory(
@@ -283,16 +274,13 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
         }
     }
 
-    /// Creates (if needed) the per-title directory that holds the manifest and
-    /// chapter folders.
     private func makeMangaDirectory(remoteID: String) throws -> URL {
         let dir = try rootDirectory.appendingPathComponent(remoteID, isDirectory: true)
         try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
 
-    /// Writes `manifest.json` for a freshly imported single-chapter file and
-    /// returns its summary. All three importers (CBZ/EPUB/PDF) end this way.
+    /// Writes `manifest.json` for a freshly imported single-chapter file.
     private func makeSummary(
         title: String,
         remoteID: String,
@@ -328,7 +316,6 @@ final class LocalSource: MangaSource, LocalImporting, @unchecked Sendable {
         )
     }
 
-    /// Every regular file in the archive that looks like a page image.
     private func imagePaths(in archive: Archive) -> [String] {
         archive.compactMap { entry -> String? in
             guard !entry.path.hasSuffix("/") else { return nil }

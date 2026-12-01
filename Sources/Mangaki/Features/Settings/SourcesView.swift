@@ -132,8 +132,7 @@ struct SourcesView: View {
     }
 }
 
-/// Small uppercase language tag shown after a source name in Settings and in
-/// the onboarding picker. One look for every place that lists sources.
+/// Small uppercase language tag after a source name, shared by Settings and the onboarding picker.
 struct SourceLanguageBadge: View {
     let language: String?
 
@@ -225,7 +224,6 @@ private struct SourceRow: View {
 final class SourcesViewModel: ObservableObject {
     @Published private(set) var sources: [SourceRecord] = []
     @Published var errorMessage: String?
-    /// Personal servers by source ID, and whether each one answers.
     @Published private(set) var servers: [String: PersonalServerConfig] = [:]
     @Published private(set) var serverStatus: [String: PersonalServerStatus] = [:]
     private weak var deps: AppDependencies?
@@ -243,7 +241,6 @@ final class SourcesViewModel: ObservableObject {
         servers[sourceID] != nil
     }
 
-    /// Asks every personal server for its library, all at once.
     func checkServers() async {
         guard let deps else { return }
         for id in servers.keys { serverStatus[id] = .checking }
@@ -261,10 +258,8 @@ final class SourcesViewModel: ObservableObject {
     func toggle(_ sourceID: String, enabled: Bool) async {
         guard let deps else { return }
         do {
-            // Persist first so a failed write can't leave the UI claiming a
-            // state that reverts on next launch. The lazy upsert recovers a
-            // runtime-added source whose row bootstrap never seeded —
-            // otherwise the UPDATE below would no-op.
+            // Persist first so a failed write can't leave the UI showing state that reverts on next launch.
+            // The lazy upsert seeds a runtime-added source's row; otherwise the UPDATE below no-ops.
             if let source = sources.first(where: { $0.id == sourceID }) {
                 try await deps.sourcesRepository.upsertDescriptor(SourceCatalog.descriptor(for: source))
             }
@@ -276,10 +271,8 @@ final class SourcesViewModel: ObservableObject {
         await refresh()
     }
 
-    /// Forget a personal server: its downloads, config and password go away,
-    /// the runtime instance is dropped from the registry, and the `source`
-    /// row is deleted together with its cached titles. Nothing survives until the next launch, so
-    /// there is no "restart required" step.
+    /// Removes the server's downloads, config and password, drops it from the registry,
+    /// and deletes its `source` row together with the cached titles.
     func uninstall(_ sourceID: String) async {
         guard let deps, let server = servers[sourceID] else { return }
         do {
@@ -294,14 +287,11 @@ final class SourcesViewModel: ObservableObject {
         }
     }
 
-    /// Persist the user's drag-reordered list. Local is pinned at index 0
-    /// so dragging another row above it has no effect — file imports must
-    /// always be the first option.
+    /// Local stays pinned at index 0: file imports must always be the first option.
     func move(from offsets: IndexSet, to destination: Int) async {
         guard let deps else { return }
         var current = sources
         current.move(fromOffsets: offsets, toOffset: destination)
-        // Pin Local at position 0.
         if let localIdx = current.firstIndex(where: { $0.id == SourceID.localRawValue }),
            localIdx != 0 {
             let local = current.remove(at: localIdx)
@@ -319,8 +309,6 @@ final class SourcesViewModel: ObservableObject {
         )
     }
 
-    /// Rebuild the visible list from authoritative runtime state: Local plus
-    /// the user's personal servers.
     func refresh() async {
         guard let deps else { return }
 
@@ -335,27 +323,19 @@ final class SourcesViewModel: ObservableObject {
             builtIns: [Self.localDescriptor]
         )
 
-        // Make sure every visible source has a row in the DB so subsequent
-        // setOrder / setEnabled UPDATEs aren't silent no-ops. The catalog
-        // shifts at runtime (new servers) and we don't want a freshly added
-        // source to disappear after a drag.
-        // One transaction for the whole list instead of N write locks.
+        // Every visible source needs a DB row or the later setOrder / setEnabled UPDATEs no-op;
+        // the catalog shifts at runtime (new servers). One transaction instead of N write locks.
         try? await deps.sourcesRepository.upsertDescriptors(
             records.map(SourceCatalog.descriptor(for:))
         )
 
-        // Apply the persisted user order. Rows not yet in the DB (e.g. a
-        // freshly added server) fall through to alphabetical at the
-        // end so they still show up while their row is being seeded.
+        // Rows not yet in the DB fall through to alphabetical at the end.
         let order = (try? await deps.sourcesRepository.orderMap()) ?? [:]
         sources = SourceCatalog.sortByDisplayOrder(records, order: order)
         if checkNeeded { await checkServers() }
     }
 
-    /// Local is always present and always pinned to the top. It isn't taken
-    /// from `BuiltInSources`: this screen lists what the device actually has
-    /// (Local + personal servers), not what the binary
-    /// could ship.
+    /// Not taken from `BuiltInSources`: this screen lists what the device has (Local + personal servers), not what the binary could ship.
     private static let localDescriptor = SourceDescriptor(
         id: SourceID.localRawValue,
         name: String(localized: "Local files"),

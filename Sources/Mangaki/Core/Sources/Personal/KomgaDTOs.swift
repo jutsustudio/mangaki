@@ -11,8 +11,7 @@ struct KomgaPage<T: Decodable>: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         totalElements = try container.decodeIfPresent(Int.self, forKey: .totalElements) ?? 0
-        // Only an explicit `false` continues pagination; a missing flag stops
-        // it, which is the safe direction.
+        // Only an explicit `false` continues pagination; a missing flag stops it.
         last = try container.decodeIfPresent(Bool.self, forKey: .last) ?? true
         content = try container.decodeLossyArray(T.self, forKey: .content)
     }
@@ -24,7 +23,7 @@ struct KomgaSeries: Decodable {
     let name: String
     let booksCount: Int?
     let metadata: Metadata?
-    /// Aggregated from the books: Komga keeps authors and dates per book.
+    /// Komga keeps authors and dates per book; this aggregates them.
     let booksMetadata: BooksMetadata?
 
     struct Metadata: Decodable {
@@ -38,8 +37,8 @@ struct KomgaSeries: Decodable {
         /// LEFT_TO_RIGHT / RIGHT_TO_LEFT / VERTICAL / WEBTOON
         let readingDirection: String?
         let alternateTitles: [AlternateTitle]?
-        /// manga / manhwa / manhua / comic. Not in Komga itself: the
-        /// self-hosted replacement server adds it, real Komga omits it.
+        /// manga / manhwa / manhua / comic. Added by the self-hosted replacement
+        /// server; real Komga omits it.
         let type: String?
     }
 
@@ -74,8 +73,8 @@ struct KomgaBook: Decodable {
     struct Metadata: Decodable {
         let title: String?
         let releaseDate: String?
-        /// Chapter number as a float, so `10.5` survives. The top-level
-        /// `number` is only the book's position in the series.
+        /// Chapter number as a float so `10.5` survives; the top-level `number` is
+        /// only the book's position in the series.
         let numberSort: Double?
         let authors: [KomgaSeries.Author]?
     }

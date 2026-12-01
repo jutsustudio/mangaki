@@ -1,10 +1,6 @@
 import SwiftUI
 import Charts
 
-/// Reading statistics screen. Lives under Settings rather than as a tab —
-/// the user doesn't need it every session, but it's a nice payoff when
-/// they go check. A few summary
-/// tiles up top, then a daily activity chart.
 struct ProfileView: View {
     @EnvironmentObject private var deps: AppDependencies
     @State private var stats: ReadingStats = .empty
@@ -18,10 +14,7 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: DesignSpacing.lg) {
                     if let loadError {
-                        // The banner carries its own horizontal padding —
-                        // cancel the column's so the strip stays full-bleed
-                        // like the Library one instead of gaining a double
-                        // inset.
+                        // The banner has its own horizontal padding; cancel the column's so the strip stays full-bleed.
                         InlineErrorBanner(
                             title: String(localized: "Couldn't load reading stats"),
                             message: loadError,

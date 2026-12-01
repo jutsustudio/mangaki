@@ -9,9 +9,7 @@ final class MangaDetailViewModel: ObservableObject {
     @Published private(set) var chapters: [ChapterRecord] = []
     @Published private(set) var isLoading: Bool = false
     @Published var error: String?
-    /// Transient failure from a user action (status change, enqueue, retry).
-    /// Kept separate from `error`, which only drives the full-screen failure
-    /// state when there is no cached title to show.
+    /// Transient failure from a user action; `error` is the full-screen state when no cached title exists.
     @Published var actionError: String?
 
     private var deps: AppDependencies?
@@ -20,15 +18,11 @@ final class MangaDetailViewModel: ObservableObject {
     private var readingObserver: AnyCancellable?
     private static let log = Logger.mangaki("manga-detail")
 
-    /// The reader's bookmark for this title: the chapter last open, its page
-    /// and whether it was finished.
     @Published private(set) var progress: ProgressRecord?
 
-    /// Where Read/Continue lands. The bookmark wins: the chapter left
-    /// unfinished, or the one after a finished chapter. The old rule — the
-    /// earliest unread chapter — sent a reader who started at ch. 50 back to
-    /// ch. 1. Without a bookmark: the earliest unread chapter. Paid chapters
-    /// are skipped. Chapters are sorted by number, descending.
+    /// Where Read/Continue lands: the bookmarked chapter if unfinished, else the one after it.
+    /// Without a bookmark: the earliest unread chapter. Paid chapters are skipped.
+    /// Chapters are sorted by number, descending.
     var nextChapterToRead: ChapterRecord? {
         let readable = chapters.filter { !$0.isPaid }
         if let chapterID = progress?.chapterID,
@@ -71,25 +65,18 @@ final class MangaDetailViewModel: ObservableObject {
         self.isLoading = true
         defer { if self.mangaID == mangaID { self.isLoading = false } }
 
-        // Snapshot — every assignment below re-checks `self.mangaID` to make
-        // sure the user hasn't navigated to a different manga while this
-        // load was in flight. Without the guard a stale fetch can write the
-        // wrong manga's `chapters`/`manga` onto a fresh detail view.
+        // Every assignment below re-checks `self.mangaID`: a stale fetch must not write another manga's data onto a fresh view.
         let requestedID = mangaID
         Self.log.info("load() requested \(requestedID, privacy: .public)")
 
-        // `.task(id:)` fires on every appearance, including returning from
-        // the reader. Once this title is loaded, re-entry is a cheap cache
-        // read — the network is only touched by the explicit Refresh action.
-        // An empty chapter list still retries, otherwise a failed first fetch
-        // would leave the screen blank until the user finds the menu.
+        // `.task(id:)` fires on every appearance, including returning from the reader: once loaded,
+        // re-entry is a cache read. An empty chapter list still retries so a failed first fetch isn't a blank screen.
         if !force, manga != nil, !chapters.isEmpty {
             await reloadFromCache(mangaID: requestedID, deps: deps)
             return
         }
 
-        // `try?` here used to assign `nil` on a read failure and wipe the
-        // header of an already-loaded title. Only overwrite on success.
+        // Only overwrite on success: a failed read must not wipe the header of a loaded title.
         if let initialManga = try? await deps.mangaRepository.fetch(id: requestedID) {
             guard self.mangaID == requestedID else { return }
             manga = initialManga
@@ -152,12 +139,9 @@ final class MangaDetailViewModel: ObservableObject {
         await resolveImportedProgressIfNeeded(deps: deps)
         guard self.mangaID == requestedID else { return }
 
-        // If there were leftover queued/downloading from previous session — resume polling
         startPollingIfNeeded()
     }
 
-    /// Cheap path for `.task(id:)` re-entry: re-read what's already persisted
-    /// and keep download polling alive, without touching the network.
     private func reloadFromCache(mangaID: String, deps: AppDependencies) async {
         if let refreshed = try? await deps.mangaRepository.fetch(id: mangaID) {
             guard self.mangaID == mangaID else { return }
@@ -215,8 +199,7 @@ final class MangaDetailViewModel: ObservableObject {
         do {
             try await deps.mangaRepository.setLibraryStatus(manga.id, status: status)
             await reloadManga(deps: deps)
-            // Only after the write landed — the old order celebrated a status
-            // change that could have failed and been lost on next launch.
+            // Only after the write landed.
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             actionError = error.localizedDescription
@@ -237,9 +220,7 @@ final class MangaDetailViewModel: ObservableObject {
                 // Double taps must not enqueue the same chapter twice.
                 return
             case .none, .failed, .paused:
-                // `enqueue` is idempotent per chapter and requeues a paused
-                // or failed row in place, so no duplicate `download_item` can
-                // appear behind the button.
+                // `enqueue` is idempotent per chapter and requeues a paused or failed row in place.
                 try await deps.downloadCoordinator.enqueue(chapter: chapter)
             }
         } catch {
@@ -289,11 +270,8 @@ final class MangaDetailViewModel: ObservableObject {
     func retryFailedDownload(_ chapter: ChapterRecord) async {
         guard let deps else { return }
         do {
-            // Prefer retrying the existing `download_item` row: it flips that
-            // exact row back to queued (preserving already-written pages),
-            // instead of creating a sibling queued row for the same chapter.
-            // A point lookup by chapter is enough — no need to build the
-            // whole downloads feed.
+            // Retry the existing `download_item` row to keep already-written pages, rather than
+            // creating a sibling queued row. The point lookup avoids building the whole downloads feed.
             if let failedItemID = await deps.downloadCoordinator.itemID(
                 forChapterID: chapter.id, status: .failed
             ) {
@@ -308,7 +286,6 @@ final class MangaDetailViewModel: ObservableObject {
         startPollingIfNeeded()
     }
 
-    /// Bulk action from the overflow menu — flip every chapter's read flag.
     /// The list refreshes through `ReadingRepository.didChange`.
     func markAllChapters(read: Bool) async {
         guard let deps, !mangaID.isEmpty else { return }
@@ -328,8 +305,6 @@ final class MangaDetailViewModel: ObservableObject {
         }
     }
 
-    /// Mark this chapter and every earlier one as read — catching up on a
-    /// series read elsewhere.
     func markReadUpTo(_ chapter: ChapterRecord) async {
         guard let deps else { return }
         do {
@@ -378,8 +353,7 @@ final class MangaDetailViewModel: ObservableObject {
         guard let deps else { return }
         await refreshProgress()
         let updated = (try? await deps.chapterRepository.chapters(mangaID: mangaID)) ?? chapters
-        // Polling fires every 1.5s — without a diff guard SwiftUI re-diffs
-        // hundreds of chapter rows even when nothing changed.
+        // Polling fires every 1.5s; without the guard SwiftUI re-diffs hundreds of rows for nothing.
         if chapters != updated { chapters = updated }
     }
 

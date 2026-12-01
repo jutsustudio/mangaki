@@ -1,10 +1,10 @@
 import XCTest
 @testable import Mangaki
 
-/// `RateLimiter` protects every remote source. It used to hand the *same* release
-/// instant to every queued caller — 10 calls against a 3-per-window limit left
-/// the gate 7-wide — and it used to swallow `CancellationError`, so a cancelled
-/// download or an abandoned reader still hit the API seconds later.
+/// `RateLimiter` protects every remote source. Queued callers need distinct release
+/// instants (10 calls against a 3-per-window limit must not leave the gate 7-wide),
+/// and `CancellationError` must propagate so a cancelled download or an abandoned
+/// reader never hits the API later.
 ///
 /// These tests exercise the limiter the way the sources do: concurrent callers
 /// and a cancelled waiter.
@@ -47,7 +47,7 @@ final class RateLimiterTests: XCTestCase {
         // the i-th one's window closed. `Task.sleep` only ever oversleeps, but
         // the actor hop costs a few milliseconds and CI machines are loaded, so
         // allow 50 ms of measurement slack. A limiter that lets the queue out at
-        // once (the old bug) produces spans of ~0 s and still fails here.
+        // once produces spans of ~0 s and fails here.
         let slack: TimeInterval = 0.05
         for start in 0...(admissions.count - limit - 1) {
             let span = admissions[start + limit].timeIntervalSince(admissions[start])

@@ -6,8 +6,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
     private let viewModel: ReaderViewModel
     private var pagesObserver: AnyCancellable?
     private var pageIndexObserver: AnyCancellable?
-    /// Pages currently visible — guards against the observer echoing back
-    /// when WE drove the change via setViewControllers.
+    /// Pages currently visible; stops the index observer echoing back our own `setViewControllers`.
     private(set) var visibleSpread: ClosedRange<Int> = 0...0
     /// Two facing pages at a time, as decided at the last layout.
     private var usesSpreads = false
@@ -28,12 +27,9 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
         delegate = self
         showCurrentPage(animated: false)
 
-        // Reload current page VC if background refresh updates pages —
-        // otherwise we'd keep showing the stale cached URL. Suppress during
-        // chapter swaps: the swipe gesture already landed on the right
-        // image and recreating the VC would force a re-fetch + brief flash.
-        // `@Published` emits in `willSet`; hop a turn so `showCurrentPage`
-        // reads the new list rather than the one being replaced.
+        // A background refresh can change page URLs, so reload the current VC. Skipped during
+        // chapter swaps: recreating the VC would re-fetch and flash.
+        // `@Published` emits in `willSet`; hop a turn so `showCurrentPage` reads the new list.
         pagesObserver = viewModel.$pages
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -43,8 +39,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
                 self.showCurrentPage(animated: false)
             }
 
-        // Slider / programmatic jumps update `currentPageIndex` — sync the
-        // page VC to match. Skip echoes from our own swipe-driven updates.
+        // Slider / programmatic jumps; skip echoes from our own swipes.
         pageIndexObserver = viewModel.$currentPageIndex
             .dropFirst()
             .removeDuplicates()
@@ -75,8 +70,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
     }
 
     private func showCurrentPage(animated: Bool) {
-        // The page list can shrink under us (background refresh of a
-        // re-uploaded chapter) — never build a VC for an out-of-range index.
+        // The page list can shrink under us (re-uploaded chapter refresh); `spread(containing:)` clamps the index.
         show(spread(containing: viewModel.currentPageIndex), animated: animated)
     }
 
@@ -159,9 +153,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
         if next < viewModel.pages.count {
             turn(to: spread(startingAt: next, in: viewModel.pages), direction: isRTL ? .reverse : .forward)
         } else if viewModel.nextChapterRecord() != nil, !isAdvancingChapter {
-            // Seamless transition — render the preloaded first page of the
-            // next chapter as the navigation target, then atomically swap
-            // VM context once it lands. No "Next chapter…" placeholder.
+            // Shows the preloaded first page, then swaps the view-model context once it lands.
             advanceToAdjacentChapter(.next)
         }
     }
@@ -216,8 +208,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
             guard let prev = viewModel.previousChapterRecord() else { isAdvancingChapter = false; return }
             preloaded = viewModel.preloadedPrevPages
             chapterID = prev.id
-            // Land on the LAST page of the previous chapter — that's the
-            // natural continuation when reading backwards.
+            // Reading backwards continues on the last page.
             landing = spread(containing: preloaded.count - 1, in: preloaded)
             animationDirection = isRTL ? .forward : .reverse
         }
@@ -235,8 +226,7 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
                 }
             }
         } else {
-            // Preload didn't run (user jumped straight to last page) — slow
-            // path: full load.
+            // Preload didn't run (jumped straight to the last page): full load.
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 switch direction {
@@ -248,15 +238,12 @@ final class PagedReaderViewController: UIPageViewController, PageNavigating {
         }
     }
 
-    /// Re-entrancy guard for chapter swaps — tap-to-advance can fire
-    /// faster than `goToNextChapter` completes; ignore taps in that window.
+    /// Re-entrancy guard: taps can arrive faster than a chapter swap completes.
     private var isAdvancingChapter = false
 }
 
 extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewControllerDelegate {
-    /// For RTL (Japanese manga), visually swap before/after so swiping right
-    /// goes backwards in reading order and swiping left advances — same
-    /// behaviour native Japanese readers expect.
+    /// RTL swaps before/after visually: swiping right goes back in reading order.
     private var isRTL: Bool { viewModel.resolvedDirection == .rtl }
 
     private func neighbour(of current: PageContentViewController, forward: Bool) -> ClosedRange<Int>? {
@@ -274,9 +261,7 @@ extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewC
     }
 
     func pageViewController(_ pvc: UIPageViewController, viewControllerBefore vc: UIViewController) -> UIViewController? {
-        // If user landed on the End sentinel, let them swipe back to the
-        // last real page of the current chapter. In LTR that's via the
-        // `before` side (reading-backward).
+        // From the End sentinel, swipe back to the last real page (the `before` side in LTR).
         if vc is EndOfMangaViewController {
             if !isRTL, let last = viewModel.pages.indices.last {
                 return makePageVC(spread(containing: last))
@@ -284,29 +269,21 @@ extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewC
             return nil
         }
         guard let current = vc as? PageContentViewController else { return nil }
-        // In reading order, "before" is the previous page or — at index 0 —
-        // the **last** page of the previous chapter. For RTL the visual
-        // direction inverts so we look at the next chapter instead.
+        // In RTL the visual direction inverts, so `before` looks at the next chapter.
         if let target = neighbour(of: current, forward: isRTL) { return makePageVC(target) }
         let adjacentPages = isRTL ? viewModel.preloadedNextPages : viewModel.preloadedPrevPages
         if !adjacentPages.isEmpty {
-            // Crossing onto a real adjacent chapter.
             let edgeIndex = isRTL ? 0 : adjacentPages.count - 1
             return makePageVC(spread(containing: edgeIndex, in: adjacentPages), in: adjacentPages)
         }
-        // No adjacent chapter — on the reading-forward side, surface the
-        // "End of available chapters" sentinel so the swipe gives a clear
-        // terminal state instead of bouncing into the previous page.
-        // In RTL, the LEFT (`before`) side is reading-forward; in LTR, the
-        // LEFT side is reading-backward (no sentinel).
+        // No adjacent chapter: the reading-forward side shows the End sentinel (RTL: `before`, LTR: `after`).
         if isRTL, viewModel.nextChapterRecord() == nil {
             return EndOfMangaViewController()
         }
         return nil
     }
     func pageViewController(_ pvc: UIPageViewController, viewControllerAfter vc: UIViewController) -> UIViewController? {
-        // Mirror of the `before` handler — let user swipe back from the
-        // End sentinel in RTL mode (where `after` is reading-backward).
+        // Mirror of `before`.
         if vc is EndOfMangaViewController {
             if isRTL, let last = viewModel.pages.indices.last {
                 return makePageVC(spread(containing: last))
@@ -320,7 +297,6 @@ extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewC
             let edgeIndex = isRTL ? adjacentPages.count - 1 : 0
             return makePageVC(spread(containing: edgeIndex, in: adjacentPages), in: adjacentPages)
         }
-        // Reading-forward side in LTR — show the End sentinel.
         if !isRTL, viewModel.nextChapterRecord() == nil {
             return EndOfMangaViewController()
         }
@@ -333,7 +309,6 @@ extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewC
               let current = pvc.viewControllers?.first as? PageContentViewController,
               let page = current.pages.first else { return }
 
-        // Same chapter — ordinary page change.
         if page.chapterID == viewModel.chapterID {
             visibleSpread = current.spread
             viewModel.setCurrentPage(current.spread.upperBound)
@@ -341,7 +316,7 @@ extension PagedReaderViewController: UIPageViewControllerDataSource, UIPageViewC
             return
         }
 
-        // Crossed a chapter boundary — atomic swap, no UI flash.
+        // Crossed a chapter boundary.
         guard !isAdvancingChapter else { return }
         isAdvancingChapter = true
         let targetChapterID = page.chapterID
@@ -362,11 +337,8 @@ extension Array {
     }
 }
 
-/// Terminal sentinel page surfaced by the dataSource at the very end of a
-/// manga's reading flow (last page of the last available chapter, on the
-/// reading-forward side). Without it, swiping past the last page bounces
-/// back into the previous frame — which reads as the chapter playing in
-/// reverse to anyone who doesn't expect bounce semantics.
+/// Terminal page after the last page of the last chapter; without it the swipe bounces back
+/// and reads as the chapter playing in reverse.
 final class EndOfMangaViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()

@@ -29,8 +29,7 @@ struct MangaRecord: Codable, FetchableRecord, PersistableRecord, Identifiable, E
     var lastReadAt: Date?
     var lastChapterCheckAt: Date?
     var lastFetchedAt: Date
-    /// JSON-encoded `[String]` of genre / tag names as supplied by the
-    /// source. Decoded on demand via `genresList`.
+    /// JSON-encoded `[String]`; decode via `genresList`.
     var genres: String?
 
     enum CodingKeys: String, CodingKey {
@@ -55,9 +54,7 @@ struct MangaRecord: Codable, FetchableRecord, PersistableRecord, Identifiable, E
         case genres
     }
 
-    /// Decoded genre list. Returns `[]` for nil/empty/broken JSON — never
-    /// surfaces a "parsing error" to the UI. Memoised because the detail
-    /// screen reads this from `body`, i.e. once per render of the same row.
+    /// `[]` for nil/empty/broken JSON. Memoised because the detail screen reads it from `body`.
     var genresList: [String] {
         guard let raw = genres, !raw.isEmpty else { return [] }
         return GenreListCache.shared.list(for: raw)
@@ -71,9 +68,7 @@ struct MangaRecord: Codable, FetchableRecord, PersistableRecord, Identifiable, E
 }
 
 extension MangaRecord {
-    /// Construct a fresh record from a source-supplied summary. Fields not
-    /// present in the summary (description, author, year, etc.) default to nil
-    /// and get populated later by `upsertDetails`.
+    /// Fields absent from the summary (description, author, year, ...) stay nil until `upsertDetails`.
     static func make(from summary: MangaSummary, inLibrary: Bool, now: Date = Date()) -> MangaRecord {
         MangaRecord(
             id: summary.id,
@@ -99,9 +94,7 @@ extension MangaRecord {
         )
     }
 
-    /// Apply an incoming summary onto an existing record. Returns the updated
-    /// copy; caller persists. Only overwrites fields when the incoming value
-    /// is non-nil — preserves existing data for unspecified fields.
+    /// Returns the updated copy; the caller persists. Optional fields only overwrite when non-nil.
     func applying(_ summary: MangaSummary, now: Date = Date()) -> MangaRecord {
         var record = self
         record.title = summary.title
@@ -141,7 +134,6 @@ enum MangaType: String, Codable, Sendable, CaseIterable {
 
 }
 
-/// User-curated reading status for a manga in the local library.
 enum LibraryStatus: String, Codable, Sendable, CaseIterable, Identifiable {
     case reading, planning, completed, onHold, dropped, rereading
 
@@ -159,7 +151,6 @@ enum LibraryStatus: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// SF Symbol name for badges and menus.
     var iconName: String {
         switch self {
         case .reading:   return "book.fill"
@@ -185,14 +176,9 @@ enum DownloadStatus: String, Codable, Sendable {
     case none, queued, downloading, completed, failed, paused
 }
 
-/// One-entry memo for `MangaRecord.genresList`.
-///
-/// `MangaRecord` is a value type decoded by GRDB, so there is nowhere on the
-/// record itself to hold a decoded copy without writing a custom `init(from:)`
-/// for all thirty columns. A single shared entry is enough in practice: the
-/// detail screen asks for the same record over and over, and a different
-/// record simply replaces it. Locked because rows are decoded on the reader
-/// pool and rendered on the main one.
+/// One-entry memo for `MangaRecord.genresList`: the record is a GRDB-decoded value type with no
+/// place to hold a decoded copy, and the detail screen asks for the same record repeatedly.
+/// Locked because rows are decoded on the reader pool and rendered on the main one.
 private final class GenreListCache: @unchecked Sendable {
     static let shared = GenreListCache()
 

@@ -10,9 +10,7 @@ final class BrowseViewModel: ObservableObject {
     @Published var filter: MangaFilter = .default
     @Published var error: String?
 
-    /// Multi-source search results. Populated only when the search query is
-    /// non-empty — each enabled source is queried in parallel and
-    /// its results show up in a separate section.
+    /// Multi-source search results; empty while the search query is empty.
     @Published private(set) var globalResults: [SourceResultGroup] = []
     @Published private(set) var globalQuery: String = ""
 
@@ -31,16 +29,11 @@ final class BrowseViewModel: ObservableObject {
     private var endCursor: String?
     private var searchTask: Task<Void, Never>?
     private var globalSearchTask: Task<Void, Never>?
-    /// In-flight catalog page fetch — kept so source/filter/sort changes can
-    /// cancel it before its result splats stale rows onto a freshly cleared
-    /// list (visible symptom: brief flicker of a previous source's results).
+    /// Kept so source/filter/sort changes can cancel it before stale rows land on a freshly cleared list.
     private var pageFetchTask: Task<Void, Never>?
     private var inflight = false
-    /// Bumped whenever the visible query changes (source switch, filter,
-    /// sort, reset). A fetch resolving under an older generation must not
-    /// touch `isLoading`/`inflight` — otherwise it clears the flags of the
-    /// request that replaced it, and the sentinel at the bottom of the grid
-    /// fires a duplicate request (or no request at all).
+    /// Bumped whenever the visible query changes. A fetch resolving under an older generation must not
+    /// touch `isLoading`/`inflight`: that would clear the flags of the request that replaced it.
     private var generation = 0
     private(set) var sourceID: String = ""
     private var taxonomyLoaded = false
@@ -48,9 +41,7 @@ final class BrowseViewModel: ObservableObject {
     func initialLoad(deps: AppDependencies, sourceID: String) async {
         self.deps = deps
         if self.sourceID != sourceID {
-            // Cancel any in-flight page fetch from the previous source — its
-            // result would otherwise leak rows into this source's now-cleared
-            // list.
+            // The previous source's in-flight fetch would leak rows into the cleared list.
             cancelFetch()
             self.sourceID = sourceID
             items = []
@@ -75,7 +66,6 @@ final class BrowseViewModel: ObservableObject {
         globalSearchTask?.cancel()
 
         if trimmed.isEmpty {
-            // Cleared search — drop global results, return to single-source.
             globalQuery = ""
             globalResults = []
             filter.query = nil
@@ -87,7 +77,6 @@ final class BrowseViewModel: ObservableObject {
             return
         }
 
-        // Run multi-source aggregated search.
         globalQuery = trimmed
         filter.query = trimmed
         globalSearchTask = Task { [weak self] in
@@ -97,12 +86,11 @@ final class BrowseViewModel: ObservableObject {
         }
     }
 
-    /// Query every enabled source in parallel. Each group renders
-    /// independently — a slow or failed source doesn't block the others.
+    /// Each group renders independently: a slow or failing source doesn't block the others.
     private func runGlobalSearch(query: String) async {
         guard let deps else { return }
         let sources = deps.sourceRegistry.enabledSources().filter { $0.id != SourceID.localRawValue }
-        // Seed result groups in registry order so UI is stable across reruns.
+        // Registry order keeps the UI stable across reruns.
         globalResults = sources.map { source in
             SourceResultGroup(
                 sourceID: source.id,
@@ -127,9 +115,7 @@ final class BrowseViewModel: ObservableObject {
                 }
             }
             for await (sourceID, result) in group {
-                // Bail if search query changed mid-flight (user kept typing).
-                // Cancel remaining sources so their DB upserts (stale data
-                // under the new query) don't fire.
+                // Query changed mid-flight; cancel the rest so their stale-data upserts don't fire.
                 if globalQuery != query {
                     group.cancelAll()
                     return
@@ -138,8 +124,7 @@ final class BrowseViewModel: ObservableObject {
                 switch result {
                 case .success(let items):
                     globalResults[idx].items = items
-                    // Fire-and-forget upsert — don't block the consumer loop
-                    // on a DB write; later groups may finish faster.
+                    // Fire-and-forget: don't block the consumer loop on a DB write.
                     Task { try? await deps.mangaRepository.upsertMany(items) }
                 case .failure(let err):
                     globalResults[idx].error = (err as? SourceError)?.localizedDescription
@@ -155,7 +140,6 @@ final class BrowseViewModel: ObservableObject {
     private static let showAdult = false
 
     func applyFilter(_ newFilter: MangaFilter) async {
-        // Preserve query, replace everything else
         var f = newFilter
         f.query = filter.query
         filter = f
@@ -176,8 +160,6 @@ final class BrowseViewModel: ObservableObject {
     }
 
     private func resetAndRefetch() async {
-        // Cancel anything in flight — filter/sort/search change makes its
-        // result stale.
         cancelFetch()
         error = nil
         endCursor = nil
@@ -186,9 +168,8 @@ final class BrowseViewModel: ObservableObject {
         await fetchNextPage(reset: true)
     }
 
-    /// Invalidate the current request generation and clear its UI flags.
-    /// The cancelled task returns without touching state — `fetchNextPage`
-    /// only clears flags when its own generation is still current.
+    /// The cancelled task returns without touching state: `fetchNextPage` only clears flags
+    /// when its own generation is still current.
     private func cancelFetch() {
         pageFetchTask?.cancel()
         pageFetchTask = nil

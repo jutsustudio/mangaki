@@ -43,10 +43,6 @@ struct ChapterRecord: Codable, FetchableRecord, PersistableRecord, Identifiable,
 /// otherwise "Chapter 12" / "Chapter 12.5". With the "Number chapters"
 /// setting on, a title that doesn't mention its own number gets a
 /// "Ch. 12 · " prefix — some sources ship bare names ("Fried egg").
-///
-/// Lives in one place because the chapter list, the updates feed and the
-/// reading history each used to format this themselves — three copies of the
-/// same rule, and only some of them followed the in-app language.
 enum ChapterLabel {
     static func text(title: String?, number: Double?) -> String {
         text(title: title, number: number, numbered: UserDefaults.standard.bool(forKey: AppSettings.chapterNumbers))

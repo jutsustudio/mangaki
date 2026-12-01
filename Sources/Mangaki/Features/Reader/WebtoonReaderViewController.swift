@@ -2,25 +2,19 @@ import UIKit
 import Nuke
 import Combine
 
-/// Vertical strip reader. Adjacent chapters are laid out one after another
-/// (one collection-view section each), so reading past the last panel flows
-/// straight into the next chapter; the view model's current chapter follows
-/// whichever chapter is under the middle of the screen.
+/// Vertical strip reader. Each chapter is one section, so reading past the last panel flows into the
+/// next; the view model's current chapter follows whichever is under the middle of the screen.
 final class WebtoonReaderViewController: UICollectionViewController, PageNavigating, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout {
     var onPageChange: (() -> Void)?
     private let viewModel: ReaderViewModel
     private let prefetcher: ImagePrefetcher
     private var invalidateTask: Task<Void, Never>?
     private var observers = Set<AnyCancellable>()
-    /// True while we're driving a scroll programmatically (e.g. from the
-    /// bottom slider). Suppresses `scrollViewDidScroll` echoing the change
-    /// back to the view model.
+    /// Suppresses `scrollViewDidScroll` echoing programmatic scrolls (e.g. the slider) back to the view model.
     private var isProgrammaticScroll = false
-    /// Guards against re-entrant chapter loads while a full (non-seamless)
-    /// load is replacing the strip.
+    /// Guards against re-entrant chapter loads while a full load replaces the strip.
     private var isAdvancingChapter = false
 
-    /// One chapter in the strip.
     private struct Segment {
         let chapterID: String
         let title: String
@@ -32,15 +26,12 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
     // are small and images live in Nuke's bounded cache. Trim from the top
     // with an offset correction if very long sessions show memory pressure.
     private var segments: [Segment] = []
-    /// Chapter the strip last synced to. A view-model chapter change that
-    /// the strip did not cause itself (first load, chapter list, toolbar)
-    /// rebuilds the strip around the new chapter.
+    /// Chapter the strip last synced to; a view-model change the strip didn't cause rebuilds it.
     private var stripChapterID: String?
 
     private static let separatorHeight: CGFloat = 72
     private static let endFooterHeight: CGFloat = 160
-    /// How far past the top (previous chapter) or the bottom (next chapter
-    /// not loaded yet) a pull has to go to load the chapter the slow way.
+    /// Overscroll in points that triggers a full load of the adjacent chapter.
     private static let pullThreshold: CGFloat = 90
 
     init(viewModel: ReaderViewModel) {
@@ -73,10 +64,8 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
             stripChapterID = viewModel.chapterID
         }
 
-        // `@Published` emits in `willSet`: synchronously, `viewModel.pages`
-        // still holds the old list, so `reloadData` saw the old count and
-        // `scrollToItem` aborted the app on an index past it. Hopping to the
-        // next main-queue turn runs this after the assignment.
+        // `@Published` emits in `willSet`: synchronously `viewModel.pages` is still the old list, and
+        // `scrollToItem` crashes on an index past it. The main-queue hop runs after the assignment.
         viewModel.$pages
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -88,9 +77,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
             .sink { [weak self] _ in self?.appendPreloadedNextChapter() }
             .store(in: &observers)
 
-        // Slider / programmatic jumps change `currentPageIndex` — scroll the
-        // strip to match. Guarded by `isProgrammaticScroll` so the scroll
-        // delegate doesn't bounce the value back mid-animation.
+        // Slider jumps change `currentPageIndex`; scroll the strip to match.
         viewModel.$currentPageIndex
             .dropFirst()
             .removeDuplicates()
@@ -109,9 +96,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
 
     override func willMove(toParent parent: UIViewController?) {
         super.willMove(toParent: parent)
-        // Detaching the old reader on a content-type / mode change is not
-        // guaranteed to deliver `viewDidDisappear` before the VC is dropped;
-        // stopping here guarantees no downloads outlive the reader.
+        // Detaching on a content-type / mode change may skip `viewDidDisappear`; stop downloads here too.
         if parent == nil {
             prefetcher.stopPrefetching()
             invalidateTask?.cancel()
@@ -120,8 +105,6 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        // The reader may be closed while a long chapter is still pulling
-        // images; without this the prefetcher keeps downloading into memory.
         prefetcher.stopPrefetching()
         invalidateTask?.cancel()
     }
@@ -140,8 +123,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
     private func syncWithViewModel() {
         let pages = viewModel.pages
         if viewModel.chapterID == stripChapterID, let section = currentSection, !pages.isEmpty {
-            // The strip moved into this chapter itself, or a background
-            // refresh brought new page URLs for it.
+            // The strip scrolled into this chapter, or a background refresh brought new URLs.
             guard !samePages(segments[section].pages, pages) else { return }
             segments[section].pages = pages
             isProgrammaticScroll = true
@@ -150,12 +132,10 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
             return
         }
 
-        // A jump (first load, chapter list, toolbar, slow-path load):
-        // rebuild the strip around the new chapter.
+        // A jump (first load, chapter list, toolbar, slow path): rebuild the strip around the new chapter.
         prefetcher.stopPrefetching()
-        // Reloading with the old content offset would emit
-        // `scrollViewDidScroll` with a stale page number, which used to mark
-        // the freshly swapped-in chapter as read (M9).
+        // Reloading with the old offset would emit `scrollViewDidScroll` with a stale page number
+        // and mark the swapped-in chapter as read.
         isProgrammaticScroll = true
         segments = pages.isEmpty ? [] : [currentChapterSegment()]
         stripChapterID = pages.isEmpty ? nil : viewModel.chapterID
@@ -172,8 +152,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         appendPreloadedNextChapter()
     }
 
-    /// Put the preloaded next chapter under the current one once its page
-    /// list is in, so scrolling simply carries on into it.
+    /// Appends the preloaded next chapter so scrolling carries on into it.
     private func appendPreloadedNextChapter() {
         guard let last = segments.last, last.chapterID == viewModel.chapterID,
               let next = viewModel.nextChapterRecord(),
@@ -195,8 +174,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         let aspect = size.height / size.width
         if let existing = segments[section].sizes[item], abs(existing.height - aspect) <= 0.01 { return }
         segments[section].sizes[item] = CGSize(width: 1, height: aspect)
-        // The view model prefetches the current chapter and must build the
-        // same image requests as the cells.
+        // The view model's prefetch must build the same image requests as the cells.
         if chapterID == viewModel.chapterID { viewModel.setPageSize(size, at: item) }
         scheduleLayoutInvalidation()
     }
@@ -211,7 +189,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
     }
 
     private func unlockProgrammaticScroll() {
-        // Reset on the next runloop so subsequent user gestures register again.
+        // Next runloop, so later user gestures register again.
         DispatchQueue.main.async { [weak self] in
             self?.isProgrammaticScroll = false
         }
@@ -244,8 +222,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         }
     }
 
-    /// Scroll into another chapter of the strip; `scrollViewDidScroll`
-    /// then makes it the current chapter.
+    /// `scrollViewDidScroll` then makes that chapter current.
     private func moveAcrossChapters(to path: IndexPath) {
         collectionView.scrollToItem(at: path, at: .top, animated: false)
     }
@@ -285,7 +262,6 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         if kind == UICollectionView.elementKindSectionHeader {
             view.configure(text: segment.title, loading: false)
         } else if viewModel.chapter(after: segment.chapterID) != nil {
-            // The next chapter's page list is still on its way.
             view.configure(text: String(localized: "Loading next chapter…"), loading: true)
         } else {
             view.configure(text: String(localized: "This is the last available chapter"), loading: false)
@@ -314,9 +290,8 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
             * CGFloat(viewModel.contentWidthScale)
     }
 
-    /// Page heights follow the width, so rotating or resizing the window
-    /// would leave the old offset on another page. Keep the point under the
-    /// middle of the screen there instead.
+    /// Page heights follow the width, so a resize would leave the old offset on another page;
+    /// keep the point under the middle of the screen instead.
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         guard let cv = collectionView,
@@ -352,33 +327,29 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         if let measured = segments[safe: indexPath.section]?.sizes[indexPath.item] {
             return CGSize(width: width, height: width * (measured.height / max(measured.width, 1)))
         }
-        // Heuristic default — for webtoon mode, use long aspect
+        // Unmeasured: guess a long aspect.
         let defaultAspect: CGFloat = (viewModel.mangaType == .manhwa || viewModel.mangaType == .manhua) ? 1.6 : 1.45
         return CGSize(width: width, height: width * defaultAspect)
     }
 
-    /// Centre the (now potentially narrower) cells horizontally so the
-    /// margins on a tablet split evenly left and right.
+    /// Centres the possibly narrower cells so tablet margins split evenly.
     func collectionView(_ cv: UICollectionView, layout: UICollectionViewLayout, insetForSectionAt section: Int) -> UIEdgeInsets {
         let sideInset = (cv.bounds.width - pageWidth) / 2
         return UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: sideInset)
     }
 
-    /// A chapter title between chapters.
     func collectionView(_ cv: UICollectionView, layout: UICollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> CGSize {
         section == 0 ? .zero : CGSize(width: cv.bounds.width, height: Self.separatorHeight)
     }
 
-    /// Under the last chapter of the strip: "loading next" or "last chapter".
     func collectionView(_ cv: UICollectionView, layout: UICollectionViewLayout, referenceSizeForFooterInSection section: Int) -> CGSize {
         section == segments.count - 1 ? CGSize(width: cv.bounds.width, height: Self.endFooterHeight) : .zero
     }
 
     // MARK: - Prefetch
 
-    /// Width of a page cell in pixels. Prefetches and cells must build their
-    /// `ImageRequest` from this exact value (plus `webtoonImageSize`) or
-    /// Nuke stores the same page under two different cache keys.
+    /// Prefetches and cells must build `ImageRequest`s from this exact value (plus `webtoonImageSize`),
+    /// or Nuke caches the same page under two keys.
     private func webtoonPixelWidth() -> CGFloat {
         let scale = view.window?.windowScene?.screen.scale ?? UIScreen.main.scale
         return pageWidth * scale
@@ -413,7 +384,6 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         guard !isProgrammaticScroll, let path = pageAtReadingLine(),
               let segment = segments[safe: path.section] else { return }
         if segment.chapterID != viewModel.chapterID {
-            // Scrolled into a neighbouring chapter of the strip.
             stripChapterID = segment.chapterID
             viewModel.enterDisplayedChapter(id: segment.chapterID, pages: segment.pages,
                                             pageIndex: path.item, dimensions: segment.sizes)
@@ -426,10 +396,8 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
         }
     }
 
-    /// Page under the middle of the screen. At the very bottom it is the
-    /// last page: the final panel is often shorter than half a screen, so
-    /// its centre never reaches the middle and the chapter would never count
-    /// as finished. `nil` while the middle is on a chapter separator.
+    /// Page under the middle of the screen; `nil` on a chapter separator. At the very bottom it is the
+    /// last page: a short final panel's centre never reaches the middle, so the chapter would never finish.
     private func pageAtReadingLine() -> IndexPath? {
         let cv = collectionView!
         guard let lastSection = segments.indices.last else { return nil }
@@ -445,9 +413,8 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
 
     override func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
         guard !isAdvancingChapter, !segments.isEmpty else { return }
-        // Fallbacks for when there is nothing more in the strip: pulling
-        // past the top opens the previous chapter, pulling past the bottom
-        // loads the next one if its preload has not arrived (or failed).
+        // Fallback when the strip has nothing more: pull past the top for the previous chapter,
+        // past the bottom for the next one if its preload hasn't arrived (or failed).
         let bottomEdge = max(scrollView.contentSize.height - scrollView.bounds.height, 0)
         if currentSection == segments.count - 1, viewModel.hasNextChapter,
            scrollView.contentOffset.y - bottomEdge >= Self.pullThreshold {
@@ -460,8 +427,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
 
     private enum SwapDirection { case next, previous }
 
-    /// Loads an adjacent chapter that is not in the strip yet; the strip is
-    /// then rebuilt around it.
+    /// Loads an adjacent chapter that isn't in the strip; the strip is then rebuilt around it.
     private func loadAdjacentChapter(_ direction: SwapDirection) {
         isAdvancingChapter = true
         Task { @MainActor [weak self] in
@@ -478,8 +444,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
             case .previous:
                 if let prev = self.viewModel.previousChapterRecord() {
                     if !self.viewModel.preloadedPrevPages.isEmpty {
-                        // Land on the LAST page of the previous chapter —
-                        // pulling up continues "from where it ended".
+                        // Land on the last page: pulling up continues from where it ended.
                         let lastIdx = max(0, self.viewModel.preloadedPrevPages.count - 1)
                         await self.viewModel.swapChapter(toID: prev.id, startingPageIndex: lastIdx)
                     } else {
@@ -487,7 +452,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
                     }
                 }
             }
-            // Reset on next runloop after the pages observer fires reload.
+            // Next runloop, after the pages observer's reload.
             DispatchQueue.main.async { [weak self] in
                 self?.isAdvancingChapter = false
             }
@@ -495,8 +460,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
     }
 
     private func scrollTo(index: Int) {
-        // Bound by what the collection view has loaded, not the model: right
-        // after a page swap the model is ahead until `reloadData` runs.
+        // Bound by the collection view, not the model: after a page swap the model is ahead until `reloadData`.
         guard let section = currentSection, index >= 0,
               index < collectionView.numberOfItems(inSection: section) else { return }
         isProgrammaticScroll = true
@@ -510,9 +474,7 @@ final class WebtoonPageCell: UICollectionViewCell {
     private let imageView = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var task: ImageTask?
-    /// Page this cell currently represents. The completion of a cancelled
-    /// request can still fire after reuse; comparing IDs keeps the previous
-    /// page's image from flashing over the new one.
+    /// A cancelled request's completion can fire after reuse; comparing IDs keeps the old image off the new page.
     private var pageID: String?
 
     override init(frame: CGRect) {
@@ -569,8 +531,7 @@ final class WebtoonPageCell: UICollectionViewCell {
     }
 }
 
-/// Quiet label between chapters of the strip (the next chapter's title) and
-/// under its end ("loading next chapter" or "last chapter").
+/// Label between chapters (next chapter's title) and under the strip's end ("loading next" or "last chapter").
 final class ChapterSeparatorView: UICollectionReusableView {
     static let reuseID = "ChapterSeparatorView"
     private let label = UILabel()

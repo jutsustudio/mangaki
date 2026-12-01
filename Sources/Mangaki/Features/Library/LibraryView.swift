@@ -153,8 +153,7 @@ struct LibraryView: View {
                 await viewModel.refreshActiveDownloads()
             }
         }
-        // `importError` used to be published and never rendered — a broken CBZ
-        // looked like a no-op tap. Surface every import failure.
+        // Every import failure must surface; a broken CBZ would otherwise look like a no-op tap.
         .errorAlert($viewModel.importError, title: String(localized: "Import failed"))
     }
 }
@@ -228,8 +227,7 @@ private extension LibraryView {
         .accessibilityLabel(String(localized: "Sort and filter"))
     }
 
-    /// One line under the shelf chips while menu filters are on: how much of
-    /// the library they hide, and a way out without opening the menu.
+    /// Shown under the shelf chips while menu filters are on: how much they hide, plus a way to clear them.
     var activeFiltersBar: some View {
         HStack(spacing: DesignSpacing.sm) {
             Image(systemName: "line.3.horizontal.decrease")

@@ -2,11 +2,10 @@ import XCTest
 import GRDB
 @testable import Mangaki
 
-/// The Profile screen's numbers are computed by `ReadingRepository.stats`
-/// from the `reading_session` event log. Two defects lived here: total time read
-/// was always 0 (the sum was pushed into SQLite, which cast the TEXT-encoded
-/// dates to their leading integer, so every pair read `2026 - 2026`), and the
-/// streak was clipped to the 30-day chart window.
+/// The Profile screen's numbers are computed by `ReadingRepository.stats` from the
+/// `reading_session` event log. Total time read must not be summed in SQL (SQLite
+/// casts the TEXT-encoded dates to their leading integer, so every pair reads
+/// `2026 - 2026`), and the streak must not be clipped to the 30-day chart window.
 ///
 /// The tests seed a throwaway database the same way `DownloadOfflineTests` does
 /// and assert on real elapsed seconds, deduplication, the streak and the chart.

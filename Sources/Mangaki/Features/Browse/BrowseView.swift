@@ -22,7 +22,6 @@ struct BrowseView: View {
         !browseableSources.isEmpty
     }
 
-    /// Enabled sources that support Browse — excludes local file source.
     private var browseableSources: [MangaSource] {
         deps.sourceRegistry.enabledSources().filter { $0.id != SourceID.localRawValue }
     }
@@ -58,9 +57,8 @@ struct BrowseView: View {
         .animation(.easeInOut(duration: 0.2), value: hasBrowseableSource)
         .navigationTitle(String(localized: "Browse"))
         .toolbar {
-            // Sort and filters only drive the single-source catalog list.
-            // Showing them over aggregated search results is a lie — the
-            // picker would do nothing visible while firing a hidden refetch.
+            // Sort and filters only drive the single-source catalog list; over aggregated
+            // search results they would do nothing visible while firing a hidden refetch.
             if hasBrowseableSource && !viewModel.isGlobalSearching {
                 toolbarContent
             }
@@ -88,11 +86,8 @@ struct BrowseView: View {
             )
         }
         .onAppear {
-            // Seed the picker selection if missing/stale, then kick off the
-            // load. Doing both here (rather than via `.task(id:)`) avoids the
-            // race where mutating selectedSourceID inside the task cancels
-            // the in-flight fetch and we see "no results" because nothing
-            // ever finishes loading.
+            // Seed the picker selection, then load, both here rather than via `.task(id:)`: mutating
+            // selectedSourceID inside the task would cancel the in-flight fetch and nothing would finish loading.
             if selectedSourceID.isEmpty || !browseableSources.contains(where: { $0.id == selectedSourceID }) {
                 selectedSourceID = browseableSources.first?.id ?? ""
             }
@@ -107,9 +102,7 @@ struct BrowseView: View {
         .errorAlert($viewModel.error)
     }
 
-    /// Aggregated search view — one section per enabled source, results
-    /// rendered with a source badge so the user knows which catalog each
-    /// title came from.
+    /// One section per enabled source, each result with a source badge.
     @ViewBuilder private var globalSearchContent: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16, pinnedViews: []) {
@@ -215,8 +208,7 @@ struct BrowseView: View {
                     .padding(.top, 8)
                     .padding(.bottom, DesignSpacing.xl)
 
-                    // Bottom sentinel — single trigger that fires when the grid
-                    // scrolls near the end. Replaces per-item .task spawning.
+                    // Bottom sentinel: one trigger near the end of the grid instead of a per-item .task.
                     Color.clear
                         .frame(height: 1)
                         .onAppear {

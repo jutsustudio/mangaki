@@ -26,9 +26,6 @@ extension View {
 }
 
 /// Compact overlay badge used on manga covers.
-///
-/// Used in BrowseView, LibraryView and MangaDetailView. Keep styling unified
-/// here so cover badges stay visually consistent across the app.
 struct TypeBadge: View {
     let type: MangaType
 
@@ -70,9 +67,7 @@ struct AgeBadge: View {
     }
 }
 
-/// Tiny corner logo marking where the title came from — a local file, a personal
-/// server. Lets users tell at a glance which titles will work offline. Pure icon
-/// (no label) to keep the corner compact.
+/// Tiny icon-only corner logo marking where the title came from (local file, personal server).
 struct SourceBadge: View {
     let sourceID: String
 
@@ -91,8 +86,7 @@ struct SourceBadge: View {
     }
 }
 
-/// Chapter-progress tag for the cover overlay — shows last-read or
-/// imported-from-tracker chapter number compactly.
+/// Cover-overlay tag with the last-read or imported-from-tracker chapter number.
 struct ChapterProgressBadge: View {
     let chapter: String
 

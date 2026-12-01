@@ -24,9 +24,8 @@ final class AppDependencies: ObservableObject {
 
     @Published var isBootstrapped = false
     @Published var bootstrapError: String?
-    /// Re-entrancy guard. `bootstrap()` is `@MainActor` but suspends at every
-    /// `await`, so a second scene (or a retry tap) could otherwise interleave
-    /// with the first call and register/resume everything twice.
+    /// `bootstrap()` suspends at every `await`; without this a second scene or retry
+    /// tap interleaves and registers/resumes everything twice.
     private var isBootstrapping = false
 
     private init() {
@@ -50,9 +49,7 @@ final class AppDependencies: ObservableObject {
         )
         self.personalServerStore = PersonalServerStore()
 
-        // Forward nested ObservableObject changes so EnvironmentObject views
-        // re-render when source toggles change. Without this, `deps.sourceRegistry`
-        // updates wouldn't propagate to views that observe AppDependencies.
+        // Nested ObservableObject changes don't propagate to views observing AppDependencies.
         sourceRegistry.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
@@ -65,21 +62,16 @@ final class AppDependencies: ObservableObject {
         defer { isBootstrapping = false }
 
         let log = Logger.mangaki("bootstrap")
-        // Descriptors for sources that aren't in `BuiltInSources` (personal
-        // servers). Collected while registering and seeded
-        // after the built-ins, because `upsertDescriptor` only honours
-        // `enabledByDefault` on insert.
+        // Personal-server descriptors, seeded after the built-ins: `upsertDescriptor` only
+        // honours `enabledByDefault` on insert.
         var runtimeDescriptors: [SourceDescriptor] = []
 
         do {
             try await database.open()
 
-            // Local is always present — it's the file-import path.
             let localSource = LocalSource()
             sourceRegistry.register(localSource)
 
-            // Personal manga servers (Komga) configured by the
-            // user: clients for their own self-hosted libraries.
             let serverConfigs = await personalServerStore.all()
             for config in serverConfigs {
                 let password = personalServerStore.password(for: config.id)
@@ -105,39 +97,26 @@ final class AppDependencies: ObservableObject {
                 ))
             }
 
-            // Seed/refresh source descriptors in the DB so the Sources screen
-            // *can* persist enabled-state. Built-ins first (they carry the
-            // `enabledByDefault` for Local), then everything registered at
-            // runtime — `manga.source_id` has a foreign key onto `source`, so a
-            // source without a row here loses every insert to
-            // `FOREIGN KEY constraint failed` the moment it is cached or
-            // imported. One transaction for the whole list. Log failures
-            // instead of `try?` so the root cause shows up on TestFlight:
-            // filter Console.app by subsystem `app.mangaki.ios`.
+            // `manga.source_id` is a foreign key onto `source`: a source without a row here
+            // fails every insert. One transaction for the whole list; failures are logged
+            // (subsystem `app.mangaki.ios`) so the cause shows up on TestFlight.
             do {
                 try await sourcesRepository.upsertDescriptors(BuiltInSources.all + runtimeDescriptors)
             } catch {
                 log.error("upsertDescriptor failed: \(error.localizedDescription, privacy: .public)")
             }
 
-            // The enabled set is the user's choice, so a read failure must not
-            // be papered over with a default: silently enabling only `local`
-            // looks exactly like "the user turned everything off" and the app
-            // presents an empty Browse/Library-import with no explanation.
-            // Failing bootstrap surfaces the retryable error screen instead.
+            // No default on read failure: enabling only `local` looks like "the user turned
+            // everything off". Failing bootstrap shows the retryable error screen instead.
             let enabled = try await sourcesRepository.enabledIDs()
             sourceRegistry.applyEnabled(enabled)
 
-            // Apply persisted user-defined source order so Browse search
-            // sections and any source picker honour the user's preference.
             if let order = try? await sourcesRepository.orderMap() {
                 sourceRegistry.applyDisplayOrder(order)
             }
 
-            // The database is backed up, the page images are not. Reset the
-            // "downloaded" flags whose files are missing before the queue
-            // starts, so those chapters can be fetched again instead of opening
-            // as blank pages forever.
+            // The database is backed up, page images are not: reset "downloaded" flags whose
+            // files are missing before the queue starts so those chapters re-download.
             do {
                 let reset = try await chapterRepository.reconcileDownloadedFiles()
                 if reset > 0 {
@@ -147,7 +126,6 @@ final class AppDependencies: ObservableObject {
                 log.error("download reconcile failed: \(error.localizedDescription, privacy: .public)")
             }
 
-            // Imported files of titles removed from the library.
             do {
                 let kept = try await mangaRepository.pruneOutsideLibrary(sourceID: localSource.id)
                 localSource.removeImports(keeping: kept)
@@ -170,18 +148,15 @@ final class AppDependencies: ObservableObject {
 
     private var didRegisterBackgroundTasks = false
 
-    /// Register the handlers for the identifiers declared in `Info.plist`.
-    ///
-    /// Called from `AppDelegate` before launch completes: registering later is
-    /// an error, and registering the same identifier twice kills the app.
+    /// Called from `AppDelegate` before launch completes: registering later is an error
+    /// and registering an identifier twice kills the app.
     func registerBackgroundTasks() {
         guard !didRegisterBackgroundTasks else { return }
         didRegisterBackgroundTasks = true
 
         let scheduler = BGTaskScheduler.shared
-        // The launch handler may run on any queue and hands over a
-        // non-`Sendable` `BGTask`; only the `@unchecked Sendable` wrapper
-        // crosses into the main actor, where the dependency graph lives.
+        // The handler runs on any queue with a non-`Sendable` `BGTask`; only the
+        // `@unchecked Sendable` wrapper crosses to the main actor.
         let cleanupRegistered = scheduler.register(
             forTaskWithIdentifier: Self.cleanupTaskID, using: nil
         ) { task in
@@ -199,23 +174,19 @@ final class AppDependencies: ObservableObject {
             }
         }
         if !cleanupRegistered || !refreshRegistered {
-            // The identifier is missing from BGTaskSchedulerPermittedIdentifiers
-            // — background work stays dormant, nothing else breaks.
+            // Identifier missing from BGTaskSchedulerPermittedIdentifiers.
             Self.backgroundLog.error("BGTask registration rejected by the scheduler")
         }
     }
 
-    /// Ask the system for the next pass of each task. iOS does not repeat a
-    /// request after it fired, so this runs at launch and at the start of every
-    /// handler.
+    /// iOS does not repeat a request after it fired, so this runs at launch and at the
+    /// start of every handler.
     func scheduleBackgroundTasks() {
         let refresh = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
         refresh.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 60 * 60)
         submit(refresh)
 
-        // Long-running work with the app in the background. Power is not
-        // required so a phone on a charger overnight and one on battery both
-        // qualify; the network is, because this drains the download queue.
+        // Power is not required; the network is, because this drains the download queue.
         let cleanup = BGProcessingTaskRequest(identifier: Self.cleanupTaskID)
         cleanup.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
         cleanup.requiresExternalPower = false
@@ -227,16 +198,13 @@ final class AppDependencies: ObservableObject {
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
-            // Simulator, background refresh disabled in Settings, or a request
-            // already pending. Background work is an optimisation here; the
-            // app stays fully usable without it.
+            // Simulator, background refresh disabled in Settings, or a request already pending.
             Self.backgroundLog.error(
                 "BGTask submit \(request.identifier, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
             )
         }
     }
 
-    /// Drain the download queue while iOS keeps the process alive.
     private func beginCleanupTask(_ completion: BackgroundTaskCompletion) {
         let task = completion.rawTask
         scheduleBackgroundTasks()
@@ -249,10 +217,9 @@ final class AppDependencies: ObservableObject {
         }
         let coordinator = downloadCoordinator
         task.expirationHandler = {
-            // Arbitrary queue, roughly a second of budget: report the task as
-            // unfinished immediately, ask the queue to stop at the next page
-            // boundary, and cancel the wait loop. Pages already written are
-            // kept and the row is requeued by `requeueInterrupted()` next pass.
+            // Runs on an arbitrary queue with about a second of budget: report unfinished,
+            // stop the queue at the next page boundary, cancel the wait loop. Written pages
+            // are kept; `requeueInterrupted()` requeues the row next pass.
             completion.complete(success: false)
             work.cancel()
             Task { await coordinator.stopForBackgroundExpiration() }
@@ -260,9 +227,8 @@ final class AppDependencies: ObservableObject {
     }
 
     private func runCleanupTask(_ completion: BackgroundTaskCompletion) async {
-        // A background launch can be the first thing this process does: there
-        // is no scene, so nothing has opened the database or registered the
-        // sources the queue needs yet.
+        // A background launch has no scene, so nothing has opened the database or
+        // registered sources yet.
         await bootstrap()
         guard isBootstrapped else {
             completion.complete(success: false)
@@ -272,7 +238,6 @@ final class AppDependencies: ObservableObject {
         completion.complete(success: drained)
     }
 
-    /// Poll the library for new chapters.
     private func beginRefreshTask(_ completion: BackgroundTaskCompletion) {
         let task = completion.rawTask
         scheduleBackgroundTasks()
@@ -284,8 +249,7 @@ final class AppDependencies: ObservableObject {
             await self.runRefreshTask(completion)
         }
         task.expirationHandler = {
-            // `refreshLibrary` is cancellation-aware and stops at the next
-            // await point; the completion gate makes the late result harmless.
+            // `refreshLibrary` stops at the next await; the completion gate makes a late result harmless.
             completion.complete(success: false)
             work.cancel()
         }
@@ -310,13 +274,9 @@ final class AppDependencies: ObservableObject {
     }
 }
 
-/// Static descriptors for sources whose code is bundled in the app binary.
-/// At bootstrap these get upserted into the `source` table so the Sources
-/// screen can show them as available, regardless of network availability.
+/// Descriptors for sources bundled in the binary, upserted into the `source` table at bootstrap.
 enum BuiltInSources {
-    /// Only `Local` ships in the binary; every other source is added at
-    /// runtime (a personal server the user adds).
-    /// Computed so the name follows the language the user picked in-app.
+    /// Computed so names follow the in-app language.
     static var all: [SourceDescriptor] { [
         SourceDescriptor(
             id: SourceID.localRawValue,

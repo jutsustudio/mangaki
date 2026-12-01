@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// Form to add a personal manga server (Komga). On save the
-/// app stores the non-secret config to disk and the password to Keychain,
-/// then a restart picks up the new source. A "Test connection" round-trip
-/// catches typos before saving — uses the same `KomgaSource` path so a
-/// successful test guarantees the real source will also work.
+/// "Test connection" uses the same `KomgaSource` path as the saved source, so a passing test means the real one works.
 struct AddPersonalServerSheet: View {
     @EnvironmentObject private var deps: AppDependencies
     @Environment(\.dismiss) private var dismiss
@@ -162,9 +158,8 @@ struct AddPersonalServerSheet: View {
         canTest
     }
 
-    /// `URL(string:)` accepts almost anything ("192.168.1.5" parses as a
-    /// relative URL without a host), so validate scheme + host before letting
-    /// the user fire a meaningless network probe.
+    /// `URL(string:)` accepts almost anything ("192.168.1.5" parses as a relative URL without a host),
+    /// so validate scheme + host before probing.
     private var validatedURL: URL? {
         let trimmed = urlString.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty,
@@ -191,8 +186,7 @@ struct AddPersonalServerSheet: View {
         let pwd: String? = password.isEmpty ? nil : password
         Task {
             do {
-                // Build a one-off source instance — round-trips a tiny
-                // page (size=1) just to validate URL + auth.
+                // One-off source: fetching a tiny page (size=1) validates URL + auth.
                 let probe: MangaSource
                 switch kind {
                 case .komga: probe = KomgaSource(config: config, password: pwd)
@@ -228,8 +222,7 @@ struct AddPersonalServerSheet: View {
         Task {
             do {
                 try await deps.personalServerStore.save(config, password: pwd)
-                // Register immediately so the source is usable without an
-                // app restart.
+                // Register now so the source works without an app restart.
                 switch kind {
                 case .komga:
                     let source = KomgaSource(config: config, password: pwd)

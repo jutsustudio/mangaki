@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Per-manga drill-in for the Downloads page. Shows every chapter of one
-/// title broken out by status, reusing the same row views as the old flat
-/// page. Pulls live data from the shared `DownloadsViewModel`.
+/// Per-manga drill-in: every chapter of one title by status, live from the shared `DownloadsViewModel`.
 struct MangaDownloadsDetailView: View {
     @ObservedObject var viewModel: DownloadsViewModel
     let mangaID: String

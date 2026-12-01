@@ -19,8 +19,6 @@ final class DownloadsViewModel: ObservableObject {
     }
 
     /// One bucket of downloads for a single manga, covering every status.
-    /// The Downloads landing renders one row per group; drilling in shows
-    /// per-status sections scoped to that manga.
     struct MangaGroup: Identifiable, Equatable {
         let mangaID: String
         let mangaTitle: String
@@ -41,8 +39,7 @@ final class DownloadsViewModel: ObservableObject {
             return all.map { $0.completedAt ?? $0.queuedAt }.max() ?? .distantPast
         }
 
-        /// Average in-flight progress across `active`. Returns `nil` if no
-        /// active chapters — landing row hides the progress bar in that case.
+        /// Average in-flight progress across `active`; `nil` when none, so the landing row hides its bar.
         var activeProgress: Double? {
             guard !active.isEmpty else { return nil }
             return active.map(\.progress).reduce(0, +) / Double(active.count)
@@ -73,9 +70,8 @@ final class DownloadsViewModel: ObservableObject {
     }
 
     var hasAnyItems: Bool { !groups.isEmpty }
-    /// Polling-arming signal — keep refreshing only while a chapter actually
-    /// makes progress. Paused/failed/completed rows don't change on their own,
-    /// so including them made the 1.5s loop spin forever.
+    /// Keep refreshing only while a chapter makes progress: paused/failed/completed rows
+    /// don't change on their own and would spin the 1.5s loop forever.
     private var hasActiveWork: Bool {
         groups.contains { $0.hasActive }
     }
@@ -86,8 +82,7 @@ final class DownloadsViewModel: ObservableObject {
 
     func start(deps: AppDependencies) async {
         self.deps = deps
-        // `refresh` re-arms polling itself when something is actually
-        // downloading — no extra idle tick when the queue is empty.
+        // `refresh` re-arms polling itself when something is downloading.
         await refresh()
     }
 
@@ -104,9 +99,7 @@ final class DownloadsViewModel: ObservableObject {
 
     // MARK: - Actions on individual rows
 
-    /// Change the grouping order without a DB round-trip. Called from the
-    /// picker, which used to update `sort` and leave `groups` untouched until
-    /// the next refresh (invisible while polling is idle).
+    /// Re-buckets the last snapshot without a DB round-trip.
     func setSort(_ newSort: SortOption) {
         guard newSort != sort else { return }
         sort = newSort
@@ -163,8 +156,6 @@ final class DownloadsViewModel: ObservableObject {
         await refresh()
     }
 
-    /// Delete every completed chapter for one manga — used by swipe on
-    /// the title row and by the drill-in's "Delete all from this title".
     func deleteAllCompleted(mangaID: String) async {
         guard let deps else { return }
         let ids = group(mangaID: mangaID)?.completed.map(\.id) ?? []
@@ -172,7 +163,6 @@ final class DownloadsViewModel: ObservableObject {
         await refresh()
     }
 
-    /// Cancel every active/queued/paused chapter for one manga.
     func cancelAllInFlight(mangaID: String) async {
         guard let deps else { return }
         let group = group(mangaID: mangaID)
@@ -284,9 +274,8 @@ final class DownloadsViewModel: ObservableObject {
         }.value
     }
 
-    /// Sum page sizes as the enumerator walks — `enumerator.allObjects`
-    /// materialized every URL up front, which for a 200×20 library is tens of
-    /// thousands of objects per refresh.
+    /// Sums page sizes as the enumerator walks: `allObjects` would materialize tens of thousands
+    /// of URLs per refresh for a 200×20 library.
     private nonisolated static func directorySizeSync() -> Int {
         let fm = FileManager.default
         guard let dir = try? AppDirectories.url(AppDirectories.downloads, create: false),

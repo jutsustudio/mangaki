@@ -3,13 +3,11 @@ import GRDB
 @testable import Mangaki
 
 /// The reader writes its bookmark from two places that can race: the chapter it
-/// just left is saved from a detached task, the chapter now open is saved from a
-/// debounced task. The detached write can land *after* the debounced one, and
-/// the old unconditional upsert rolled `progress` back to the previous chapter.
-///
-/// `saveProgress` now carries the time of the **event** and only applies a write
-/// whose `updated_at` is not older than the stored one. These tests drive the
-/// ordering through the public API on a throwaway database.
+/// just left is saved from a detached task, the chapter now open from a debounced
+/// task. The detached write can land *after* the debounced one, so `saveProgress`
+/// carries the time of the **event** and only applies a write whose `updated_at`
+/// is not older than the stored one. These tests drive the ordering through the
+/// public API on a throwaway database.
 final class ProgressSaveGuardTests: XCTestCase {
     private let mangaID = "local:m1"
     private let chapterOneID = "local:c1"

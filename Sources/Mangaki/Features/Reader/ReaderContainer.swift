@@ -6,8 +6,7 @@ struct ReaderContainer: View {
     let mangaTitle: String
     let chapter: ChapterRecord
     let mangaType: MangaType?
-    /// All chapters for this manga, sorted desc by number — passed so the
-    /// reader can prefetch the next chapter's pages when nearing the end.
+    /// All chapters, sorted descending by number; the reader prefetches the next chapter from it.
     let chaptersInBook: [ChapterRecord]
     @EnvironmentObject private var deps: AppDependencies
     @Environment(\.dismiss) private var dismiss
@@ -42,9 +41,7 @@ private struct ReaderRepresentable: UIViewControllerRepresentable {
     let onDismiss: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
-        // The source can be gone (server disabled or removed, unknown
-        // composite ID). Returning a bare VC used to strand the user on a
-        // black full-screen cover with no way out.
+        // The source can be gone (server disabled or removed, unknown composite ID).
         guard let source = deps.sourceRegistry.source(forCompositeID: chapter.mangaID) else {
             return ReaderUnavailableViewController(onClose: onDismiss)
         }

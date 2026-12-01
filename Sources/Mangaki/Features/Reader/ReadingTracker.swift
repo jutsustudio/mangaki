@@ -121,8 +121,7 @@ final class ReadingTracker {
         if let position {
             save(position, completed: completed || position.isAtEnd)
         } else if finished {
-            // Left before any position was reported (pages never loaded).
-            // Moving on still means the user is done with it.
+            // Left before any position was reported (pages never loaded): moving on still means done.
             save(.page(index: 0, count: 0), completed: true)
         }
         logSession(completed: completed)

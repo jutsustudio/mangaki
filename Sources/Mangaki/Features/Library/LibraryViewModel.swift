@@ -135,14 +135,12 @@ final class LibraryViewModel: ObservableObject {
     @Published var sortReversed: Bool { didSet { persist(); recompute() } }
     @Published var searchQuery: String = "" { didSet { recompute() } }
 
-    /// Pre-computed visible list — filter+search+sort cached so SwiftUI body
-    /// re-evals don't re-run a 500-row lowercased() scan on each render.
+    /// Cached filter+search+sort result, so body re-evals don't re-run a 500-row lowercased() scan.
     @Published private(set) var items: [MangaRecord] = []
     /// Counts per shelf over the titles the other filters let through, so the
     /// chips agree with what tapping them shows. `nil` key = no shelf.
     @Published private(set) var statusCounts: [LibraryStatus?: Int] = [:]
-    /// Per-manga count of fully-downloaded chapters. Used by `MangaCard`
-    /// to show an offline-availability indicator.
+    /// Fully downloaded chapters per manga, for the offline indicator on `MangaCard`.
     @Published private(set) var downloadedCounts: [String: Int] = [:] { didSet { recompute() } }
     @Published private(set) var chapterStats: [String: LibraryChapterStats] = [:] { didSet { recompute() } }
     /// Sources and publication statuses that occur in the library — the

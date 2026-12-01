@@ -11,21 +11,15 @@ protocol MangaSource: AnyObject, Sendable {
     func pages(chapterID: String) async throws -> [PageDTO]
     func image(page: PageDTO) async throws -> Data
 
-    /// Light-novel / web-novel sources return HTML for a chapter body
-    /// here. Manga sources return nil and the reader falls through to
-    /// image-based `pages()`. Must be in the protocol (not just an
-    /// extension default) so dynamic dispatch reaches concrete-type
-    /// overrides.
+    /// HTML body of a chapter for light/web-novel sources; manga sources return nil
+    /// and the reader falls through to `pages()`. Declared in the protocol, not just
+    /// the extension, so dynamic dispatch reaches concrete-type overrides.
     func chapterText(chapterID: String) async throws -> String?
 
-    /// Optional: fetch taxonomy (labels/genres) for filter UI.
-    /// Default impl returns empty.
     func filterTaxonomy() async throws -> FilterTaxonomy
 
-    /// Optional: lookup the aggregate user score (0–10) for a manga by its
-    /// URL slug. Used by UpdatesService to backfill ratings for titles that
-    /// were imported via channels that don't carry score (e.g. public-profile
-    /// bookmarks). Returns `nil` for sources that don't track ratings.
+    /// Aggregate user score (0–10) by slug, used by UpdatesService to backfill ratings
+    /// for titles imported without one. `nil` for sources that don't track ratings.
     func score(slug: String) async throws -> Double?
 }
 
@@ -36,16 +30,11 @@ extension MangaSource {
 
     func score(slug: String) async throws -> Double? { nil }
 
-    /// Light-novel / web-novel sources return HTML for a chapter's body
-    /// here; manga sources return nil and the reader falls through to
-    /// image-based `pages()`. The default implementation is `nil` so
-    /// existing sources keep working without modification.
     func chapterText(chapterID: String) async throws -> String? { nil }
 }
 
-/// Capability: importing a file (CBZ/EPUB/PDF) from the user's device.
-/// Implemented only by `LocalSource` — letting callers ask for the capability
-/// via protocol dispatch rather than `as? LocalSource` downcasts.
+/// Importing a file (CBZ/EPUB/PDF) from the user's device. Only `LocalSource`
+/// implements it; callers use protocol dispatch instead of `as? LocalSource`.
 protocol LocalImporting: MangaSource {
     func importFile(at url: URL) async throws -> MangaSummary
 }
@@ -76,17 +65,15 @@ struct MangaFilter: Sendable, Equatable {
         return f
     }
 
-    /// Number of non-empty filter categories (excluding query and sort).
+    /// Non-empty filter categories, excluding query and sort.
     var activeCount: Int {
         [type, status, translationStatus, rating, format, labels]
             .filter { !$0.isEmpty }
             .count
     }
 
-    /// Client-side enforcement of the `exclude` tri-state for REST sources
-    /// whose APIs only accept additive `include` parameters. Applying it after decoding at least makes the
-    /// second tap on a filter chip do something; genre/label excludes stay
-    /// server-unsupported because those DTOs don't carry slugs to match on.
+    /// Client-side enforcement of `exclude` for REST sources whose APIs only accept
+    /// `include`. Genre/label excludes stay unenforced: those DTOs carry no slugs to match.
     func allows(_ summary: MangaSummary) -> Bool {
         if let value = summary.status, status.exclude.contains(Self.slug(for: value)) { return false }
         if let value = summary.type, type.exclude.contains(Self.slug(for: value)) { return false }
@@ -127,9 +114,9 @@ struct MangaFilter: Sendable, Equatable {
 }
 
 enum MangaSort: String, CaseIterable, Sendable, Identifiable {
-    case lastChapter   // newest chapter first — the natural catalog default
-    case score         // highest user score first
-    case createdAt     // recently added titles first
+    case lastChapter
+    case score
+    case createdAt
 
     var id: String { rawValue }
 
@@ -200,11 +187,9 @@ struct MangaSummary: Sendable, Hashable, Identifiable {
     let type: MangaType?
     let ageRating: AgeRating?
     let formats: [String]       // e.g., ["WEBTOON", "IN_COLOR"]
-    /// Library reading status, set when importing from a tracker/profile.
     var libraryStatus: LibraryStatus? = nil
-    /// Last-read chapter number reported by an external tracker on import.
-    /// Stored as text since trackers return it that way ("83", "12.5"). Resolved
-    /// to a real `progress` row when chapters are next fetched.
+    /// Last-read chapter reported by a tracker on import. Text because trackers
+    /// return it that way ("83", "12.5"); resolved to a `progress` row on next chapter fetch.
     var importedProgressChapter: String? = nil
 }
 
@@ -251,9 +236,8 @@ struct MangaPage: Sendable {
     static let empty = MangaPage(items: [], endCursor: nil, hasMore: false, totalCount: nil)
 }
 
-/// Offset/page cursors are passed around as strings. `startAt` captures the
-/// difference between 0-based sources (Komga) and 1-based
-/// ones.
+/// Offset/page cursors are passed around as strings. `startAt` covers 0-based
+/// (Komga) vs 1-based sources.
 enum PageCursor {
     /// A missing cursor decodes to `startAt` (first page). A cursor that is
     /// present but unparsable or below `startAt` returns `nil`, and the caller
@@ -276,8 +260,7 @@ struct ChapterDTO: Sendable, Hashable, Identifiable {
     let translator: String?
     let publishedAt: Date
     let pageCount: Int?
-    /// Source-side paywall flag. Renders as a lock badge in the chapter
-    /// list and blocks reader open. Free for sources without paywalls.
+    /// Source-side paywall: shown as a lock badge and blocks opening the reader.
     var isPaid: Bool = false
 }
 
@@ -298,9 +281,8 @@ struct PageDTO: Sendable, Hashable, Identifiable {
 
 // MARK: - Decoding helpers
 
-/// Decodes a list element-by-element and keeps the ones that succeed.
-/// A single malformed node in a 20-item search page should drop that card,
-/// not fail the whole page (which used to surface as "Network error" in UI).
+/// Decodes a list element-by-element and keeps the ones that succeed, so one
+/// malformed node drops its card instead of failing the whole page.
 struct FailableDecodable<Value: Decodable>: Decodable {
     let value: Value?
 
@@ -353,9 +335,7 @@ extension SourceError {
         return max(0, seconds)
     }
 
-    /// Shared mapping for non-2xx responses, so each source doesn't repeat the
-    /// same switch. 401/403 are distinct cases now (they used to collapse into
-    /// "network error"), and 429 carries the server's `Retry-After`.
+    /// Shared mapping for non-2xx responses; 429 carries the server's `Retry-After`.
     static func http(_ response: HTTPURLResponse) -> SourceError {
         switch response.statusCode {
         case 401: return .unauthorized

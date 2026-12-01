@@ -1,12 +1,8 @@
 import SwiftUI
 
-// Shared "nothing here / something broke" states. Library, Browse, Downloads,
-// MangaDetail and RootView each hand-rolled the same icon → title → message →
-// (Retry) stack with drifting sizes (48/56/64) and paddings (32/40). One
-// component keeps them identical; callers only pass copy and an action.
-//
-// `ContentUnavailableView` stays the system default where it is already used
-// (Browse "No results", Updates tabs) — this is for the richer, branded states.
+// Shared "nothing here / something broke" states: callers pass copy and an action, sizes stay identical.
+// `ContentUnavailableView` stays the default where already used (Browse "No results", Updates tabs);
+// this is for the richer, branded states.
 
 /// Full-screen (or full-section) empty state with an optional call-to-action.
 struct EmptyStateView: View {

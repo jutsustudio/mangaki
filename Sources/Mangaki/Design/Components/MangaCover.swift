@@ -2,11 +2,7 @@ import SwiftUI
 import Nuke
 import NukeUI
 
-/// Reusable cover thumbnail + corner-decoration container. Both
-/// `MangaCard` (library) and `MangaSummaryCard` (browse) were duplicating
-/// the same `Color.clear → aspectRatio → LazyImage → clipShape → stroke`
-/// stack — extracted here so a future cover-tweak (corner radius, stroke,
-/// placeholder) is one edit instead of three.
+/// Cover thumbnail + corner-decoration container shared by `MangaCard` and `MangaSummaryCard`.
 struct MangaCoverThumbnail<Decoration: View>: View {
     let request: ImageRequest?
     @ViewBuilder let decoration: () -> Decoration

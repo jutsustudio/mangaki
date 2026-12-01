@@ -1,7 +1,6 @@
 import Foundation
 import GRDB
 
-/// Flat row shape used by the Updates feed — chapter + the manga fields the UI needs.
 struct LibraryUpdateRow: FetchableRecord, Sendable, Equatable, Identifiable {
     let chapterID: String
     let mangaID: String
@@ -33,7 +32,6 @@ struct LibraryUpdateRow: FetchableRecord, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Per-title chapter totals for the library grid's filters and sorts.
 struct LibraryChapterStats: Equatable, Sendable {
     var total: Int
     var unread: Int
@@ -50,8 +48,7 @@ actor ChapterRepository {
         guard !chapters.isEmpty else { return }
         try await database.write { db in
             let now = Date()
-            // One prefetch for the batch: a chapter list is 50–2000 rows and
-            // the per-row `fetchOne` was the dominant cost of a refresh.
+            // One prefetch for the batch: chapter lists run 50–2000 rows, so per-row fetches dominate a refresh.
             let existing = try ChapterRecord.fetchAll(db, keys: chapters.map(\.id))
             var byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -82,10 +79,8 @@ actor ChapterRepository {
                         try record.insert(db)
                     }
                 } catch {
-                    // A single row can still lose to UNIQUE(manga_id, remote_id)
-                    // when the source re-issued a chapter under a new id. SQLite
-                    // rolls back just this statement, so keep the rest of the
-                    // list instead of freezing the whole chapter list.
+                    // A row can lose to UNIQUE(manga_id, remote_id) when the source re-issued
+                    // a chapter under a new id. SQLite rolls back only this statement; keep the rest.
                     continue
                 }
             }
@@ -107,9 +102,7 @@ actor ChapterRepository {
         }
     }
 
-    /// Map mangaID → set of chapter IDs we already have stored. Used by
-    /// the updates service to detect genuinely new chapters per refresh
-    /// without an N+1 query per title.
+    /// One query for all titles, so the updates service can detect new chapters without N+1.
     func knownChapterIDs(forMangaIDs mangaIDs: [String]) async throws -> [String: Set<String>] {
         guard !mangaIDs.isEmpty else { return [:] }
         return try await database.read { db in
@@ -129,8 +122,6 @@ actor ChapterRepository {
         }
     }
 
-    /// Recent unread chapters from titles currently in the library.
-    /// Joined with manga so the UI can show cover + manga title without an extra fetch.
     func recentUnreadInLibrary(limit: Int = 200) async throws -> [LibraryUpdateRow] {
         try await database.read { db in
             let sql = """
@@ -154,11 +145,8 @@ actor ChapterRepository {
         }
     }
 
-    /// Map `manga_id → completed-download count`. One query, used by the
-    /// library grid to badge titles that have offline chapters available.
     /// Rows without a recorded directory are skipped: `download_status` is a
-    /// claim, `download_local_path` is what `reconcileDownloadedFiles` verified
-    /// at launch.
+    /// claim, `download_local_path` is what `reconcileDownloadedFiles` verified at launch.
     func downloadedCountsByManga() async throws -> [String: Int] {
         try await database.read { db in
             let rows = try Row.fetchAll(db, sql: """
@@ -178,10 +166,7 @@ actor ChapterRepository {
         }
     }
 
-    /// Map `manga_id → chapter totals` for every library title, in one
-    /// grouped query. Feeds the library's progress filters and the
-    /// "latest chapter" / "unread" sorts. Titles whose chapter list was never
-    /// fetched have no entry.
+    /// Titles whose chapter list was never fetched have no entry.
     func libraryChapterStats() async throws -> [String: LibraryChapterStats] {
         try await database.read { db in
             let rows = try Row.fetchAll(db, sql: """
@@ -208,8 +193,6 @@ actor ChapterRepository {
         }
     }
 
-    /// Number of chapters waiting in or going through the download queue.
-    /// Drives the badge on the Library's Downloads button.
     func activeDownloadCount() async throws -> Int {
         try await database.read { db in
             try Int.fetchOne(db, sql: """
@@ -218,18 +201,11 @@ actor ChapterRepository {
         }
     }
 
-    /// Cross-check "downloaded" chapters against the filesystem.
-    ///
-    /// The database lives in the app container and is included in iCloud
-    /// backups; the page images are explicitly excluded from them. After a
-    /// device migration or a restore, every chapter still says `completed` and
-    /// the reader opens blank pages that cannot be re-downloaded, because the
-    /// `download_item` is already terminal. Run once at bootstrap: chapters
-    /// whose files are gone go back to `none`, their page paths are cleared and
-    /// the stale queue row is dropped so the user can fetch them again.
-    ///
-    /// Only `completed` is inspected on purpose — a `downloading` row has no
-    /// directory yet and is recovered by `DownloadCoordinator.requeueInterrupted`.
+    /// Cross-checks `completed` chapters against the filesystem, run once at bootstrap.
+    /// The database is in iCloud backups but page images are excluded, so after a restore
+    /// chapters say `completed` with no files. Those go back to `none`, their page paths
+    /// are cleared and the terminal `download_item` is dropped so they can be fetched again.
+    /// `downloading` rows are skipped: `DownloadCoordinator.requeueInterrupted` recovers them.
     /// Returns how many chapters were reset.
     @discardableResult
     func reconcileDownloadedFiles() async throws -> Int {
@@ -246,8 +222,7 @@ actor ChapterRepository {
         }
         guard !rows.isEmpty else { return 0 }
 
-        // Group per chapter so a chapter is judged once: one missing page means
-        // the offline copy is incomplete and must be re-downloaded wholesale.
+        // One missing page means the offline copy is incomplete and is re-downloaded wholesale.
         struct ChapterFiles {
             var directory: String?
             var pagePaths: [String] = []
@@ -268,8 +243,7 @@ actor ChapterRepository {
                 if !allPresent { broken.append(chapterID) }
                 continue
             }
-            // No page rows to check — fall back to the directory the
-            // coordinator recorded on completion.
+            // No page rows: fall back to the directory recorded on completion.
             if let directory = entry.directory,
                fileManager.fileExists(atPath: AppDirectories.resolve(storedPath: directory).path) {
                 continue

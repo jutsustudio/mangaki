@@ -44,7 +44,6 @@ struct RootView: View {
         }
         .onOpenURL { url in
             if url.isFileURL {
-                // "Open in Mangaki" from Files or the share sheet.
                 Task { _ = await LocalFileImport.run([url], deps: deps) }
             } else if let link = ServerLink(url) {
                 pendingServer = link
@@ -54,10 +53,8 @@ struct RootView: View {
             AddPersonalServerSheet(prefill: link)
         }
         .onChange(of: scenePhase) { _, phase in
-            // The queue is process-local: while the app is suspended iOS stops
-            // the download task, and `isRunning` stays `true` in memory. Kick it
-            // again whenever we come back to the foreground — `resume()` is
-            // idempotent, so the common case costs one actor hop.
+            // iOS stops the download task while suspended but `isRunning` stays `true`;
+            // `resume()` is idempotent, so re-kick it on every foreground.
             guard phase == .active else { return }
             Task { @MainActor in
                 guard deps.isBootstrapped else { return }
@@ -66,8 +63,8 @@ struct RootView: View {
         }
     }
 
-    /// Cmd+1…4 switch tabs on a hardware keyboard. Hidden buttons carry the
-    /// shortcuts: a tab item ignores `keyboardShortcut`.
+    /// Cmd+1…4 on a hardware keyboard; hidden buttons carry them because a tab item
+    /// ignores `keyboardShortcut`.
     private var tabShortcuts: some View {
         ForEach(Array(Self.tabTitles.enumerated()), id: \.offset) { index, item in
             Button(item.title) { selection = item.tab }
@@ -99,9 +96,8 @@ private struct ErrorView: View {
         ZStack {
             DesignColors.bgPrimary.ignoresSafeArea()
             ErrorStateView(title: String(localized: "Startup error"), message: message) {
-                // A one-off failure (temporary lock, no disk space at launch)
-                // used to be a permanent error screen until the app was
-                // force-quit. `bootstrap()` clears the error itself.
+                // Retry for one-off failures (temporary lock, no disk space);
+                // `bootstrap()` clears the error itself.
                 Task { @MainActor in await deps.bootstrap() }
             }
         }

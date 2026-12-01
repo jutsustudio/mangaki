@@ -131,10 +131,7 @@ struct MangaDetailView: View {
 
     // MARK: - Loading / error
 
-    /// Skeleton placeholder that mirrors the real screen's layout — cover +
-    /// title + metadata + description + a few chapter rows. Much less jarring
-    /// than the content suddenly popping in (a details fetch can take
-    /// 1-2s).
+    /// Skeleton mirroring the real layout; a details fetch can take 1-2s.
     @ViewBuilder private var loadingState: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacing.lg) {
@@ -317,8 +314,6 @@ struct MangaDetailView: View {
         .padding(.horizontal, DesignSpacing.lg)
     }
 
-    /// Single-tap menu to set reading status. Replaces the plain bookmark
-    /// toggle — tap shows all 6 statuses.
     @ViewBuilder private var statusPicker: some View {
         Menu {
             ForEach(LibraryStatus.allCases) { status in
@@ -465,8 +460,7 @@ struct MangaDetailView: View {
         withAnimation(.easeInOut(duration: 0.2)) { isDescriptionExpanded.toggle() }
     }
 
-    /// One scrollable row while collapsed, the full grid once
-    /// expanded — a long tag list no longer pushes the chapters off screen.
+    /// One scrollable row while collapsed, the full grid once expanded, so a long tag list doesn't push the chapters off screen.
     @ViewBuilder private func tags(_ genres: [String]) -> some View {
         if showsFullAbout {
             FlowLayout(spacing: 6, lineSpacing: 6) {
@@ -597,7 +591,6 @@ struct MangaDetailView: View {
         }
     }
 
-    /// Quick picks — selecting 300 chapters one tap at a time is not a plan.
     private var selectMenu: some View {
         Menu {
             Button(String(localized: "All chapters"), systemImage: "checklist") {

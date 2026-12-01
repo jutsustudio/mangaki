@@ -15,9 +15,7 @@ final class ReaderViewController: UIViewController {
     private var observers: [AnyCancellable] = []
     private var failureView: UIView?
     private var loadTask: Task<Void, Never>?
-    /// Set when the touch that ends in a tap landed on a moving scroll view:
-    /// that tap only stops the fling and must not open the chrome or turn
-    /// a page.
+    /// The tap's touch landed on a moving scroll view: it only stops the fling, no chrome or page turn.
     private var tapStoppedScroll = false
     private var backgroundObserver: NSObjectProtocol?
 
@@ -58,9 +56,8 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // Push viewport size to the VM so the prefetcher can build
-        // `ImageRequest`s with the same `Resize` processors the visible
-        // cell uses (matching cache key → prefetched bytes get reused).
+        // The prefetcher needs the viewport to build `ImageRequest`s with the visible
+        // cell's `Resize` processors (same cache key, so prefetched bytes are reused).
         let scale = view.window?.windowScene?.screen.scale ?? UIScreen.main.scale
         let pixels = CGSize(width: view.bounds.width * scale, height: view.bounds.height * scale)
         if pixels.width > 0, pixels.height > 0 {
@@ -68,18 +65,15 @@ final class ReaderViewController: UIViewController {
             viewModel.viewportPixels = pixels
             viewModel.webtoonViewportPixelWidth =
                 AdaptiveLayout.webtoonWidth(in: view.bounds.width, traits: traitCollection) * scale
-            // `load()` runs before the first layout, so its prefetch was skipped
-            // for want of a viewport. Run it now that the size is known —
-            // otherwise the opening pages are fetched twice, once cold. Same
-            // when the window resizes (rotation / split view).
+            // `load()` runs before the first layout, so its prefetch is skipped without a
+            // viewport; run it once the size is known (also on rotation / split view).
             if changed { viewModel.prefetchAroundCurrent() }
         }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // `viewWillDisappear` also fires when another controller covers the
-        // reader; saving there too is harmless (identical writes are skipped).
+        // Also fires when another controller covers the reader; identical writes are skipped.
         viewModel.flushReading()
         if isBeingDismissed
             || presentingViewController?.isBeingDismissed == true
@@ -96,9 +90,8 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        // Fallback for dismissals that don't flip `isBeingDismissed` before
-        // `viewWillDisappear` (SwiftUI fullScreenCover hosts the reader in a
-        // container). Once the reader is out of the window it can't come back.
+        // Fallback for dismissals that don't flip `isBeingDismissed` before `viewWillDisappear`
+        // (SwiftUI fullScreenCover hosts the reader in a container).
         if view.window == nil {
             loadTask?.cancel()
             viewModel.cancelPendingWork()
@@ -107,8 +100,7 @@ final class ReaderViewController: UIViewController {
         }
     }
 
-    /// The block-based defaults observer is retained by the notification
-    /// centre; release it by hand when the reader goes away for good.
+    /// Block-based observers are retained by the notification centre, so release them by hand.
     private func stopObserving() {
         if let dimObserver {
             NotificationCenter.default.removeObserver(dimObserver)
@@ -120,8 +112,7 @@ final class ReaderViewController: UIViewController {
         }
     }
 
-    /// The app can be killed from the background without the reader ever
-    /// being dismissed — save the bookmark and the session on the way out.
+    /// The app can be killed in the background without the reader being dismissed, so save on the way out.
     private func observeBackgrounding() {
         backgroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification,
@@ -146,12 +137,8 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Observers
 
-    /// Subscriptions live for the whole controller lifetime. They used to be
-    /// re-created on every `viewDidLayoutSubviews` pass, which both leaked
-    /// allocations and dropped mode changes that arrived mid-rebuild.
+    /// Subscriptions live for the whole controller lifetime; set up once.
     private func setupObservers() {
-        // Mode / direction toggles in the settings sheet rebuild the inner
-        // reader so the change takes effect immediately, without dismissing.
         viewModel.$readingMode
             .dropFirst()
             .removeDuplicates()
@@ -163,10 +150,7 @@ final class ReaderViewController: UIViewController {
             .sink { [weak self] _ in self?.reinstallModeReader() }
             .store(in: &observers)
 
-        // Content-width slider triggers a rebuild of the inner reader —
-        // PagedReader caches the scale at PageContentViewController init,
-        // and WebtoonReader needs `invalidateLayout` to pick up the new
-        // cell width. Rebuild covers both cheaply.
+        // Rebuild: the paged reader caches the scale at init and the webtoon reader needs a layout invalidation.
         viewModel.$contentWidthScale
             .dropFirst()
             .removeDuplicates()
@@ -184,21 +168,16 @@ final class ReaderViewController: UIViewController {
             .sink { [weak self] _ in self?.refreshFromViewModel() }
             .store(in: &observers)
 
-        // A chapter swap resets the page and the list without a scroll, so
-        // the counter kept the old chapter's "5 / 5". Deferred a tick because
-        // `@Published` emits before the value is stored.
+        // A chapter swap resets page and list without a scroll, so the counter must follow.
+        // Deferred a tick because `@Published` emits before the value is stored.
         Publishers.CombineLatest(viewModel.$currentPageIndex, viewModel.$pages.map(\.count))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _ in self?.refreshFromViewModel() }
             .store(in: &observers)
 
-        // Single source of truth for the overlay (spinner / failure /
-        // installed inner reader). `@Published` emits the *new* value
-        // before the property is actually assigned — so a sink that
-        // re-reads the property via the view-model would observe the
-        // old value. `.receive(on: DispatchQueue.main)` defers each
-        // delivery to the next run-loop tick, by which time all
-        // assignments have completed and re-reads return the truth.
+        // Single source of truth for the overlay (spinner / failure / inner reader).
+        // `@Published` emits before the property is assigned; `.receive(on: .main)` defers
+        // delivery a tick so re-reads through the view-model see the new value.
         Publishers.CombineLatest3(
             viewModel.$pages.map(\.isEmpty).removeDuplicates(),
             viewModel.$chapterHTML.map { $0 != nil }.removeDuplicates(),
@@ -208,8 +187,6 @@ final class ReaderViewController: UIViewController {
         .sink { [weak self] _, _, _ in self?.updateOverlayState() }
         .store(in: &observers)
 
-        // Scroll position in novel mode drives the bottom slider since
-        // there's no page count to count up.
         viewModel.$novelScrollProgress
             .removeDuplicates()
             .sink { [weak self] _ in self?.refreshFromViewModel() }
@@ -222,9 +199,8 @@ final class ReaderViewController: UIViewController {
         if hasPages || hasText {
             loadingIndicator.stopAnimating()
             removeFailureView()
-            // Reinstall if the inner reader's type doesn't match the
-            // content type. Happens after a fresh load when the mode flips
-            // text↔image; image→image swaps keep the existing reader.
+            // Reinstall when the inner reader's type no longer matches the content type;
+            // image-to-image swaps keep the existing reader.
             let currentlyNovel = modeContainer is NovelReaderViewController
             let currentlyWebtoon = modeContainer is WebtoonReaderViewController
             let wantsWebtoon = !hasText && viewModel.resolvedMode == .webtoon
@@ -245,9 +221,6 @@ final class ReaderViewController: UIViewController {
         }
     }
 
-    /// Tear down the embedded inner reader without installing a new one.
-    /// Used during content-type changes so the next `installModeReader()`
-    /// starts from a clean slate.
     private func detachModeContainer() {
         guard let child = modeContainer else { return }
         child.willMove(toParent: nil)
@@ -271,8 +244,7 @@ final class ReaderViewController: UIViewController {
     private func rebuildModeReader() {
         detachModeContainer()
         if viewModel.pages.isEmpty && !viewModel.isNovelMode {
-            // Chapter swap in flight — show the top-level spinner until
-            // content arrives, then the content observers reinstall.
+            // Chapter swap in flight: spinner until content arrives, then the observers reinstall.
             loadingIndicator.startAnimating()
             return
         }
@@ -283,7 +255,6 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Chrome
 
-    /// Optional "3 / 20" badge shown while the chrome is hidden.
     private func setupPageNumber() {
         pageNumberLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         pageNumberLabel.textColor = .white
@@ -329,10 +300,8 @@ final class ReaderViewController: UIViewController {
         ])
     }
 
-    /// Black overlay between the inner reader and the chrome that lets
-    /// the user dim the page below the system minimum brightness. Pure
-    /// app-local effect — system brightness is never modified. Reacts
-    /// live to the AppSettings.readerBrightness UserDefaults key.
+    /// Black overlay between the inner reader and the chrome, to dim below the system minimum
+    /// brightness. App-local: system brightness is never modified.
     private let dimOverlay = UIView()
     private var dimObserver: NSObjectProtocol?
     private var lastBrightnessRaw: Double?
@@ -341,8 +310,7 @@ final class ReaderViewController: UIViewController {
         dimOverlay.backgroundColor = .black
         dimOverlay.isUserInteractionEnabled = false
         dimOverlay.translatesAutoresizingMaskIntoConstraints = false
-        // Insert below the chrome so the toolbars stay readable when the
-        // user dims aggressively.
+        // Below the chrome so the toolbars stay readable when dimmed hard.
         view.insertSubview(dimOverlay, belowSubview: pageNumberLabel)
         NSLayoutConstraint.activate([
             dimOverlay.topAnchor.constraint(equalTo: view.topAnchor),
@@ -351,15 +319,12 @@ final class ReaderViewController: UIViewController {
             dimOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         applyDim()
-        // Both settings live in `UserDefaults`; refresh only when the value
-        // we care about actually changed (a slider drag posts the
-        // notification on every tick).
+        // A slider drag posts the notification on every tick; each apply method skips unchanged values.
         dimObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
-            // `queue: .main` guarantees the main thread; the block itself is
-            // `@Sendable`, so hop back onto the actor explicitly.
+            // The block is `@Sendable`; `queue: .main` guarantees the actor.
             MainActor.assumeIsolated {
                 self?.applyDim()
                 self?.applyKeepScreenOn()
@@ -369,8 +334,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func applyDim() {
-        // 1.0 = no dim, 0.3 = 70% black overlay. Floor at 0.2 so the user
-        // can never fully black out the screen and lose the chrome too.
+        // 1.0 = no dim, 0.3 = 70% black overlay. Floor 0.2: never black out the screen entirely.
         let raw = UserDefaults.standard.object(forKey: AppSettings.readerBrightness) as? Double ?? 1.0
         guard raw != lastBrightnessRaw else { return }
         lastBrightnessRaw = raw
@@ -378,9 +342,7 @@ final class ReaderViewController: UIViewController {
         dimOverlay.alpha = CGFloat(1.0 - brightness)
     }
 
-    /// Keep-screen-on is a user setting and defaults to `true` when the key
-    /// was never written. The reader used to disable the idle timer
-    /// unconditionally, ignoring the toggle in Settings.
+    /// Keep-screen-on defaults to `true` when the key was never written.
     private var appliedKeepScreenOn: Bool?
 
     private func applyKeepScreenOn() {
@@ -465,10 +427,7 @@ final class ReaderViewController: UIViewController {
         }
     }
 
-    /// Public hook for child readers (e.g. `NovelReaderViewController`) that
-    /// host their own gesture recognisers — WKWebView's scrollView absorbs
-    /// taps before they reach the parent recogniser, so the child forwards
-    /// here directly.
+    /// For child readers whose scroll view absorbs taps before the parent recogniser (the novel web view).
     func toggleChromeFromChild() {
         toggleChrome(!isChromeVisible)
     }
@@ -485,15 +444,10 @@ final class ReaderViewController: UIViewController {
     }
 
     private func installModeReader() {
-        // Single install path — `updateOverlayState()` and
-        // `rebuildModeReader()` are the only callers, and both detach first.
-        // A second unconditional install used to leave an orphaned child VC
-        // stacked on top of the live one (double image decoding, a dead
-        // slider in novel mode).
+        // Callers detach first; a second install would stack an orphaned child on the live one.
         guard modeContainer == nil else { return }
 
-        // Text content takes precedence — novel-mode sources never have
-        // image pages, so check that branch first.
+        // Novel-mode sources never have image pages, so text goes first.
         if viewModel.isNovelMode {
             installChild(NovelReaderViewController(viewModel: viewModel))
             return
@@ -513,9 +467,6 @@ final class ReaderViewController: UIViewController {
         installChild(child)
     }
 
-    /// Embed the inner reader as a child view controller, full-bleed,
-    /// behind the chrome layer. Shared between paged / webtoon / novel
-    /// mode installs.
     private func installChild(_ child: UIViewController & PageNavigating) {
         addChild(child)
         child.view.translatesAutoresizingMaskIntoConstraints = false
@@ -579,8 +530,7 @@ final class ReaderViewController: UIViewController {
         topBar.canGoNextChapter = viewModel.hasNextChapter && !viewModel.isSwappingChapter
 
         if viewModel.isNovelMode {
-            // Text content has no discrete page count — surface scroll
-            // position instead.
+            // No discrete page count in text: the slider shows scroll position.
             bottomBar.sliderValue = viewModel.novelScrollProgress
             bottomBar.pageCountText = Double(viewModel.novelScrollProgress).formatted(.percent.precision(.fractionLength(0)).locale(AppSettings.effectiveLocale))
         } else {

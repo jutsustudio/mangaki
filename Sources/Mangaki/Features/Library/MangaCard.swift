@@ -48,8 +48,7 @@ struct MangaCard: View {
     }
 }
 
-/// Shared two-line caption under a cover in the Library and Browse grids.
-/// Text styles (not fixed point sizes) so it honours Dynamic Type.
+/// Two-line caption under a cover; Text styles (not fixed sizes) honour Dynamic Type.
 struct MangaGridCaption: View {
     let title: String
     let chaptersCount: Int?
@@ -107,7 +106,6 @@ struct UnreadCountBadge: View {
 }
 
 extension LibraryStatus {
-    /// Single tint per status — used for badges and filter chips.
     var tintColor: Color {
         switch self {
         case .reading:   return DesignColors.accent

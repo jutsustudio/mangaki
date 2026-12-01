@@ -1,15 +1,8 @@
 import Foundation
 
-/// Native Swift client for [Komga](https://komga.org), a popular
-/// self-hosted manga server. Talks to Komga's REST API at
-/// `<baseURL>/api/v1/...` with optional HTTP Basic auth.
-///
-/// Each configured server registers as its own `MangaSource` instance
-/// with id `komga:<config-id>`. Per-server library separation falls out
-/// naturally because manga composite IDs prefix with that source ID.
-///
-/// Komga clients are an App Store-safe use case: users connect to their
-/// own legally-acquired libraries.
+/// Client for [Komga](https://komga.org)'s REST API at `<baseURL>/api/v1/...` with
+/// optional HTTP Basic auth. Each configured server is its own `MangaSource` with id
+/// `komga:<config-id>`, which keeps libraries separate via the composite ID prefix.
 final class KomgaSource: MangaSource, @unchecked Sendable {
     let id: String
     let displayName: String
@@ -34,11 +27,10 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         ]))
     }
 
-    /// Cover/page images are loaded by Nuke, not by this URLSession, and the
-    /// URLs deliberately carry no credentials, so the Basic header is
-    /// registered per endpoint for `MangakiImage` to attach. Kept out of
-    /// `init` so a throwaway probe (the "Test connection" button) can't
-    /// replace the header of an already-saved server on the same endpoint.
+    /// Images are loaded by Nuke, not this URLSession, and their URLs carry no
+    /// credentials, so the Basic header is registered per endpoint for `MangakiImage`
+    /// to attach. Not in `init`: a throwaway "Test connection" probe must not replace
+    /// the header of a saved server on the same endpoint.
     // note: two servers on one host:port share a registration slot; removing
     // one drops the other's image auth until the next launch. Upgrade path:
     // key the registry by source id and resolve it from the image URL prefix.
@@ -64,7 +56,6 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         if let q = filter.query, !q.isEmpty {
             items.append(.init(name: "search", value: q))
         }
-        // Sort: Komga uses `sort=metadata.titleSort,asc` / `created,desc` etc.
         let sortKey: String
         switch filter.sort {
         case .lastChapter: sortKey = "lastModified,desc"
@@ -86,7 +77,7 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
     }
 
     func mangaDetails(slug: String) async throws -> MangaDetails {
-        // `slug` carries the Komga series ID (UUID).
+        // `slug` is the Komga series UUID.
         let series: KomgaSeries = try await get(path: "/api/v1/series/\(slug)", query: [])
         let summary = toSummary(series)
         let meta = series.metadata
@@ -112,8 +103,7 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
     }
 
     func chapters(mangaID: String) async throws -> [ChapterDTO] {
-        // Source id is `komga:<uuid>`, so the id must be split against our own
-        // prefix rather than at the first colon.
+        // Source id is `komga:<uuid>`: split against it, not at the first colon.
         guard let (_, seriesID) = MangaSummary.decompose(mangaID, knownSourceIDs: [id]) else {
             throw SourceError.notFound
         }
@@ -137,7 +127,6 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
     }
 
     func pages(chapterID: String) async throws -> [PageDTO] {
-        // chapter id: "komga:<server-id>:<book-id>"
         guard let (_, bookID) = MangaSummary.decompose(chapterID, knownSourceIDs: [id]) else {
             throw SourceError.notFound
         }
@@ -162,8 +151,7 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         for (key, value) in page.headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
-        // Cached page rows don't carry headers (see notes for PageRepository),
-        // so fall back to this source's own credentials.
+        // Cached page rows carry no headers; fall back to this source's credentials.
         if request.value(forHTTPHeaderField: "Authorization") == nil, let auth = authHeader() {
             request.setValue(auth, forHTTPHeaderField: "Authorization")
         }
@@ -212,7 +200,7 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         }
     }
 
-    /// Komga's `readingDirection`. Unset leaves the reader on its own guess.
+    /// Unset direction leaves the reader on its own guess.
     private static func readingMode(_ direction: String?) -> ReadingMode? {
         switch direction {
         case "WEBTOON", "VERTICAL":            return .webtoon
@@ -240,16 +228,15 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
         )
     }
 
-    /// Plain URL — credentials never go into the URL. They would end up in
-    /// `page.remote_url` in SQLite, in logs, and in Nuke's cache keys, even
-    /// though the password is deliberately kept in the Keychain.
+    /// Credentials never go into the URL: it is persisted in `page.remote_url`,
+    /// logged, and used as Nuke's cache key, while the password lives in the Keychain.
     private func url(path: String) -> URL? {
         guard var components = URLComponents(
             url: baseURL.appendingPathComponent(path),
             resolvingAgainstBaseURL: false
         ) else { return nil }
         components.query = nil
-        // Strip any user-supplied `user:pass@` from the configured base URL.
+        // Drop `user:pass@` the user may have typed into the base URL.
         components.user = nil
         components.password = nil
         return components.url

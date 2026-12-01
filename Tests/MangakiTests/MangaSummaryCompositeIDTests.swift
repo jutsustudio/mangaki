@@ -3,9 +3,8 @@ import XCTest
 
 /// Composite IDs are the primary key of everything the app caches
 /// (`"{sourceID}:{remoteID}"`). Splitting at the first colon breaks personal
-/// servers: their source ID is itself `"<kind>:<uuid>"`, so
-/// `"komga:<uuid>:<series>"` used to decompose into `("komga", "<uuid>:<series>")`
-/// and no Komga title could be resolved back to its source.
+/// servers: their source ID is itself `"<kind>:<uuid>"`, so `"komga:<uuid>:<series>"`
+/// must not decompose into `("komga", "<uuid>:<series>")`.
 final class MangaSummaryCompositeIDTests: XCTestCase {
     /// The shape `PersonalServerConfig.sourceID` produces.
     private let komga = "\(PersonalServerKind.komga.rawValue):0F0F0F0F-AAAA-BBBB-CCCC-1234567890AB"

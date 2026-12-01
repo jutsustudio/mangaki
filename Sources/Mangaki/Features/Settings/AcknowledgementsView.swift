@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Static credits screen — listing every open-source library bundled in
-/// the app along with its license. Required by most OSS licenses' notice
-/// clauses and by App Store reviewers in some categories.
 struct AcknowledgementsView: View {
     var body: some View {
         ZStack {
@@ -71,8 +68,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
         }
     }
 
-    /// Text catalog kept separate so a typo in one URL drops that row instead
-    /// of crashing the app on a force unwrap.
+    /// Kept as text so a typo in one URL drops that row instead of crashing on a force unwrap.
     private static let catalog: [(name: String, summary: LocalizedStringKey, homepage: String, licenseName: String)] = [
         (
             "GRDB.swift",

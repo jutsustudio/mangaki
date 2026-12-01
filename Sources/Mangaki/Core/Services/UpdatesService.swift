@@ -1,37 +1,28 @@
 import Foundation
 import os.log
 
-/// Refreshes the chapter list for every manga currently in the library and
-/// reports how many genuinely new chapters appeared. New = chapter id not seen
-/// locally before this pass.
+/// Refreshes the chapter list of every library manga. A chapter is new when its id
+/// was not known locally before the pass.
 actor UpdatesService {
     private static let log = Logger.mangaki("updates")
-    /// Titles refreshed at once. Sources share a global `RateLimiter`, so
-    /// launching every library title in parallel just parks hundreds of tasks
-    /// in the limiter and keeps every chapter list in memory until the slowest
-    /// one finishes; on a 800-title library that read as a "forever" refresh.
+    /// Titles refreshed at once. Sources share a global `RateLimiter`, so launching the
+    /// whole library parks hundreds of tasks in it and holds every chapter list in memory.
     private static let maxConcurrentFetches = 6
-    /// Titles per DB write when draining the fetched chapter lists, so the
-    /// result set is released progressively instead of being held whole.
+    /// Titles per DB write, so fetched lists are released progressively.
     private static let writeChunkSize = 16
 
     private let mangaRepository: MangaRepository
     private let chapterRepository: ChapterRepository
     private let sourceRegistry: SourceRegistry
 
-    /// Automatic refreshes (opening Updates, background task) skip a manga
-    /// polled within this window. A user-initiated refresh passes `force`:
-    /// the automatic pass on opening the tab stamps every title, so honouring
-    /// the window there made Refresh a no-op for the next 15 minutes.
+    /// Automatic refreshes skip a manga polled within this window. A user-initiated
+    /// refresh passes `force`: the automatic pass on opening the tab stamps every title,
+    /// so honouring the window would make Refresh a no-op.
     private let cooldown: TimeInterval = 15 * 60
 
-    /// Titles whose rating was tried during this process. `rating == nil`
-    /// alone can't remember a failed attempt, so the same first `limit`
-    /// titles were re-queried on every Library appearance and the rest never
-    /// got a chance. Persisting `rating_attempted_at` handles the same problem
-    /// across launches; this set keeps repeated Library appearances within one
-    /// session from re-querying a library smaller than `limit`. Bounded by the
-    /// library size.
+    /// Titles whose rating was tried in this process. `rating == nil` can't remember a
+    /// failed attempt; `rating_attempted_at` covers launches, this set covers repeated
+    /// Library appearances within a session. Bounded by the library size.
     private var attemptedRatingIDs: Set<String> = []
 
     init(mangaRepository: MangaRepository,
@@ -46,10 +37,9 @@ actor UpdatesService {
         /// Titles fetched from the source *and* written to the DB.
         let checked: Int
         let newChapters: Int
-        /// Titles that were due but did not refresh (network / write error,
-        /// cancellation).
+        /// Due titles that did not refresh (network/write error, cancellation).
         let failed: Int
-        /// Titles that could not be attempted (cooldown, no installed source).
+        /// Titles not attempted (cooldown, no installed source).
         let skipped: Int
 
         init(checked: Int, newChapters: Int, failed: Int = 0, skipped: Int = 0) {
@@ -83,9 +73,7 @@ actor UpdatesService {
                 return now.timeIntervalSince(last) > cooldown
             }
 
-        // Resolve sources up front — a main-actor dictionary lookup — so a
-        // title without an installed source is reported as skipped instead of
-        // being counted as "checked".
+        // Resolve sources up front so a title without one counts as skipped, not checked.
         var skipped = library.count - toCheck.count
         var jobs: [(manga: MangaRecord, source: MangaSource)] = []
         for manga in toCheck {
@@ -102,11 +90,9 @@ actor UpdatesService {
 
         let snapshot = try await chapterRepository.knownChapterIDs(forMangaIDs: jobs.map { $0.manga.id })
 
-        // Parallelise the NETWORK only, in a bounded window. Fetched lists are
-        // written in chunks as they arrive: holding every title until the
-        // whole library was done meant a long refresh showed nothing new until
-        // the end, and a cancelled one (tab left, background task expired)
-        // threw away every chapter it had already downloaded.
+        // Only the network is parallel, in a bounded window. Lists are written in chunks as
+        // they arrive so a long refresh shows progress and a cancelled one (tab left,
+        // background task expired) keeps what it already downloaded.
         var checked = 0
         var newChapters = 0
         var failed = 0
@@ -125,8 +111,7 @@ actor UpdatesService {
                     failed += 1
                     Self.log.error("refresh \(mangaID, privacy: .public) failed: \(reason, privacy: .public)")
                 case .cancelled:
-                    // Aborted by the caller (screen dismissed). Not a source
-                    // failure, but the title was not refreshed either.
+                    // Not a source failure, but the title was not refreshed either.
                     failed += 1
                 }
                 if buffer.count >= Self.writeChunkSize {
@@ -158,10 +143,8 @@ actor UpdatesService {
         )
     }
 
-    /// Write one chunk of fetched chapter lists and stamp those titles as
-    /// checked. Only titles whose chapters actually landed get stamped —
-    /// otherwise a failed write leaves the user with "3 new chapters", an
-    /// empty list, and a cooldown before the next attempt.
+    /// Writes one chunk and stamps its titles as checked, only after the chapters landed:
+    /// a failed write must not leave "3 new chapters", an empty list and a cooldown.
     private func persist(_ chunk: [Fetch], checkedAt now: Date) async -> (checked: Int, newChapters: Int, failed: Int) {
         do {
             try await chapterRepository.upsert(chunk.flatMap(\.chapters))
@@ -206,19 +189,14 @@ actor UpdatesService {
         await MainActor.run { sourceRegistry.source(forCompositeID: id) }
     }
 
-    /// Walk every library title with `rating == nil` and try to fill it from
-    /// the source (subject to the source's own rate-limits). Bounded by
-    /// `limit` so we don't hammer the API on big libraries.
-    ///
-    /// Designed to be called once per session in the background from
-    /// LibraryView; safe to call again (idempotent — already-rated titles
-    /// are skipped, and so are titles this process already tried).
+    /// Fills `rating == nil` library titles from their source, at most `limit` per call.
+    /// Meant to run once per session from LibraryView; safe to repeat, since rated
+    /// titles and titles already tried in this process are skipped.
     func backfillRatings(limit: Int = 200) async {
         guard !Task.isCancelled else { return }
         let candidates: [MangaRecord]
         do {
-            // The DB orders by `rating_attempted_at NULLS FIRST`: never-tried
-            // titles first, then the attempts that waited longest.
+            // `rating_attempted_at NULLS FIRST`: never-tried titles, then the longest-waiting.
             let ordered = try await mangaRepository.unratedForBackfill(limit: limit)
             candidates = Array(ordered.filter { !attemptedRatingIDs.contains($0.id) }.prefix(limit))
         } catch {
@@ -228,20 +206,17 @@ actor UpdatesService {
         guard !candidates.isEmpty else { return }
         for record in candidates { attemptedRatingIDs.insert(record.id) }
 
-        // Process in parallel windows — sources have their own rate limiters
-        // so going up to 4 concurrent is safe and dramatically shortens the
-        // wall-clock time over a serial 200-item loop. Results land in one
-        // batch write at the end instead of 200 separate transactions.
+        // Sources have their own rate limiters, so 4 concurrent is safe. One batch write
+        // at the end instead of a transaction per title.
         var ratings: [(id: String, rating: Double)] = []
         await withTaskGroup(of: (String, Double)?.self) { group in
             let maxConcurrent = 4
             var iterator = candidates.makeIterator()
-            // Prime the pipe.
             for _ in 0..<maxConcurrent {
                 guard let record = iterator.next() else { break }
                 self.scheduleScoreFetch(record: record, in: &group)
             }
-            // Drain & refill — keeps `maxConcurrent` tasks in flight.
+            // Refill as results drain to keep `maxConcurrent` in flight.
             while let result = await group.next() {
                 if let result { ratings.append((id: result.0, rating: result.1)) }
                 guard !Task.isCancelled else { break }
@@ -263,9 +238,7 @@ actor UpdatesService {
             }
         }
 
-        // Record the attempt whether or not the source had a score: a title
-        // that keeps failing must move behind the ones never tried, instead of
-        // being the first candidate again after the next relaunch.
+        // Recorded even without a score: a failing title must move behind never-tried ones.
         do {
             try await mangaRepository.markRatingsAttempted(candidates.map(\.id))
         } catch {

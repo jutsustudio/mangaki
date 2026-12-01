@@ -10,9 +10,7 @@ final class PageContentViewController: UIViewController, UIScrollViewDelegate {
     var onImageSize: ((PageDTO, CGSize) -> Void)?
 
     var spread: ClosedRange<Int> { index...(index + max(0, pages.count - 1)) }
-    /// Cap on the rendered image width as a fraction of viewport width
-    /// (0.5…1.0). 1.0 fills the screen edge-to-edge; lower values leave
-    /// margins so manhwa pages don't blow out on iPad.
+    /// Image width as a fraction of viewport width (0.5…1.0); lower values keep manhwa pages from blowing out on iPad.
     private let contentWidthScale: CGFloat
 
     private let scrollView = UIScrollView()
@@ -136,8 +134,7 @@ final class PageContentViewController: UIViewController, UIScrollViewDelegate {
                     self.pagesView.setImage(response.image, at: slot)
                     self.onImageSize?(self.pages[slot], response.image.size)
                 case .failure:
-                    // A dropped request used to leave a silent black page —
-                    // show the placeholder and an explicit retry instead.
+                    // Placeholder plus explicit retry, never a silent black page.
                     self.pagesView.setImage(nil, at: slot)
                     self.showLoadFailure()
                 }
@@ -181,10 +178,8 @@ final class PageContentViewController: UIViewController, UIScrollViewDelegate {
         if scrollView.zoomScale > 1.01 {
             scrollView.setZoomScale(1.0, animated: true)
         } else {
-            // `zoom(to:)` expects a rect in the zoomable view's coordinate
-            // space — both the tap point and the size must be in pagesView
-            // coordinates, otherwise the focus drifts away from the finger
-            // when the page is narrower than the screen.
+            // `zoom(to:)` takes pagesView coordinates; otherwise the focus drifts from the
+            // finger when the page is narrower than the screen.
             let point = gesture.location(in: pagesView)
             let zoomRect = zoomRect(scale: 2.0, center: point, in: pagesView)
             scrollView.zoom(to: zoomRect, animated: true)

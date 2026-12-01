@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Whether a personal server answers right now, as shown in Sources.
 enum PersonalServerStatus: Equatable, Sendable {
     case checking
     case online(titles: Int)
@@ -21,7 +20,6 @@ enum PersonalServerStatus: Equatable, Sendable {
     }
 }
 
-/// A coloured dot and one line: connected with N titles, checking, or the error.
 struct PersonalServerStatusLabel: View {
     let status: PersonalServerStatus
 
@@ -56,7 +54,6 @@ struct PersonalServerStatusLabel: View {
     }
 }
 
-/// What the app knows about one personal server, with a re-check and removal.
 struct PersonalServerDetailSheet: View {
     let server: PersonalServerConfig
     let status: PersonalServerStatus

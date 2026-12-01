@@ -8,8 +8,6 @@ enum AppDirectories {
     static let localImports = "\(root)/local"
     static let config = root
 
-    /// `Application Support/<relativePath>`. With `create`, the folder is made
-    /// on first use and, if requested, excluded from iCloud backup.
     static func url(
         _ relativePath: String,
         create: Bool = true,
@@ -34,23 +32,20 @@ enum AppDirectories {
 
     // MARK: - Paths stored in the database
 
-    /// The container path changes across reinstalls, restores and device
-    /// migrations, so the database keeps file locations relative to
-    /// Application Support and resolves them against the current one.
+    /// The container path changes across reinstalls, restores and device migrations, so
+    /// the database stores paths relative to Application Support and resolves them here.
     private static let applicationSupport: URL =
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
 
-    /// Relative path for anything under Application Support; other paths
-    /// are kept absolute.
+    /// Relative for anything under Application Support, absolute otherwise.
     static func storedPath(for url: URL) -> String {
         let base = applicationSupport.path + "/"
         let path = url.path
         return path.hasPrefix(base) ? String(path.dropFirst(base.count)) : path
     }
 
-    /// Inverse of `storedPath(for:)`. Absolute paths written by older builds
-    /// are re-anchored on the current Application Support when they point
-    /// into one; anything else is used as is.
+    /// Inverse of `storedPath(for:)`. Absolute paths pointing into a (stale) Application
+    /// Support are re-anchored on the current one; anything else is used as is.
     static func resolve(storedPath: String) -> URL {
         guard storedPath.hasPrefix("/") else {
             return applicationSupport.appendingPathComponent(storedPath)
@@ -62,8 +57,7 @@ enum AppDirectories {
         return URL(fileURLWithPath: storedPath)
     }
 
-    /// Re-anchor a stored `file://` URL (Local cover URLs are persisted as
-    /// absolute strings) on the current container. Non-file URLs pass through.
+    /// Re-anchors a stored `file://` URL (Local cover URLs persist as absolute strings).
     static func rebase(_ url: URL) -> URL {
         url.isFileURL ? resolve(storedPath: url.path) : url
     }

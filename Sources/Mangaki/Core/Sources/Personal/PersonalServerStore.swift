@@ -2,9 +2,8 @@ import Foundation
 import Security
 import os
 
-/// Persists the user's list of personal manga servers (Komga) and their credentials. Non-secret config goes to
-/// `Application Support/Mangaki/personal-servers.json`; passwords go to
-/// Keychain.
+/// Persists personal manga servers: config in `personal-servers.json` under
+/// Application Support, passwords in Keychain.
 actor PersonalServerStore {
     private static let log = Logger.mangaki("servers")
     private let fileManager = FileManager.default
@@ -23,10 +22,9 @@ actor PersonalServerStore {
         }
     }
 
-    /// Every configured server. A missing file is an empty list; an
-    /// unreadable one is logged and also reads as empty, but `save`/`remove`
-    /// go through `load()` and refuse to overwrite it, so a decode bug can't
-    /// silently wipe the user's servers.
+    /// A missing file is an empty list; an unreadable one is logged and also reads as
+    /// empty, but `save`/`remove` go through `load()` and refuse to overwrite it, so a
+    /// decode bug can't wipe the user's servers.
     func all() async -> [PersonalServerConfig] {
         do {
             return try load()
@@ -43,11 +41,9 @@ actor PersonalServerStore {
         } else {
             current.append(config)
         }
-        // Keychain first: a config on disk without its password would show
-        // up as a server that fails auth, while a stray Keychain item for a
-        // server that never got saved is harmless.
-        // `nil` means "leave the stored password alone" (e.g. renaming a
-        // server); an explicit empty string clears it.
+        // Keychain first: a config without its password is a server that fails auth,
+        // while a stray Keychain item is harmless. `nil` keeps the stored password
+        // (e.g. on rename); an empty string clears it.
         if let password {
             if password.isEmpty {
                 PasswordKeychain.remove(config.id)
@@ -65,8 +61,7 @@ actor PersonalServerStore {
         PasswordKeychain.remove(id)
     }
 
-    /// Synchronous Keychain read — used by `KomgaSource` to build
-    /// authorisation headers on each request without paying an actor hop.
+    /// Synchronous so `KomgaSource` can build auth headers per request without an actor hop.
     nonisolated func password(for id: String) -> String? {
         PasswordKeychain.get(id)
     }
@@ -102,10 +97,9 @@ private enum PasswordKeychain {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Update in place, add only when missing. Remove-then-add lost the
-    /// password whenever the add failed. `AfterFirstUnlock` (not
-    /// `ThisDeviceOnly`) lets the item travel with an encrypted backup, so a
-    /// restored device keeps its servers' passwords.
+    /// Update in place, add only when missing: remove-then-add loses the password if the
+    /// add fails. `AfterFirstUnlock` (not `ThisDeviceOnly`) lets the item travel with an
+    /// encrypted backup, so a restored device keeps its passwords.
     static func set(_ password: String, for account: String) throws {
         let attributes: [CFString: Any] = [
             kSecValueData: Data(password.utf8),

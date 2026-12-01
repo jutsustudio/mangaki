@@ -1,14 +1,11 @@
 import Foundation
 import GRDB
 
-/// One row in the reading-history feed — joined from `progress`, `chapter`,
-/// and `manga`. Mirrors `LibraryUpdateRow` so the Updates view can render
-/// both timelines with the same component.
+/// One row in the reading-history feed, joined from `progress`, `chapter` and `manga`.
 struct HistoryRow: FetchableRecord, Sendable, Equatable, Identifiable {
     let mangaID: String
-    /// `nil` when the chapter row is gone: `progress.chapter_id` is declared
-    /// `ON DELETE SET NULL`, so the title keeps its place in the history even
-    /// after a catalogue cleanup dropped the chapter.
+    /// `nil` when the chapter row is gone: `progress.chapter_id` is `ON DELETE SET NULL`,
+    /// so the title stays in the history after a catalogue cleanup.
     let chapterID: String?
     let chapterTitle: String?
     let chapterNumber: Double?
@@ -44,9 +41,7 @@ struct HistoryRow: FetchableRecord, Sendable, Equatable, Identifiable {
 }
 
 /// One row per "the user opened the reader on a chapter and stayed there".
-/// Inserted on session end so we never half-write a row with `ended_at` in
-/// the future. The Profile screen aggregates these into daily-bar charts,
-/// total counts and a reading streak.
+/// Inserted on session end so `ended_at` is never in the future.
 struct ReadingSessionRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     static let databaseTableName = "reading_session"
 
@@ -69,7 +64,6 @@ struct ReadingSessionRecord: Codable, FetchableRecord, PersistableRecord, Sendab
     }
 }
 
-/// Aggregated stats shown on the Profile screen.
 struct ReadingStats: Sendable {
     let chaptersRead: Int            // unique completed chapters
     let totalSecondsRead: Int        // sum of session durations
@@ -87,35 +81,25 @@ struct ReadingStats: Sendable {
 /// bookmark (`progress`), the per-chapter read flag (`chapter.read`) and the
 /// activity log (`reading_session`).
 ///
-/// The bookmark and the read flag used to be written by unrelated code paths
-/// (a debounced progress save and a separate fire-and-forget `markRead`), so a
-/// chapter could be finished in the bookmark yet still show as unread, or the
-/// other way round. `saveProgress` now writes both in one transaction: a
-/// completed bookmark always marks its chapter read.
-///
-/// Every write posts `didChange` so open screens (title page, Updates) refresh
-/// without polling.
+/// `saveProgress` writes bookmark and read flag in one transaction, so a completed
+/// bookmark always marks its chapter read. Every write posts `didChange`.
 actor ReadingRepository {
     /// Posted after any write. `userInfo["mangaID"]` names the affected title.
     static let didChange = Notification.Name("ReadingRepository.didChange")
 
     private let database: DatabaseManager
-    /// Sessions shorter than this are dropped — opening the reader and
-    /// immediately backing out is noise, not a "read".
+    /// Shorter sessions are dropped: opening the reader and backing out is noise.
     private static let minSessionSeconds: TimeInterval = 5
 
     init(database: DatabaseManager) { self.database = database }
 
     // MARK: - Bookmark
 
-    /// Persist the reader's bookmark. `updatedAt` is the moment the **event**
-    /// happened, not the moment the row is written: the position of a chapter
-    /// the reader is leaving can land after the new chapter's first save, and
-    /// the guard below must not let it roll the bookmark back.
-    ///
-    /// `completed` also marks the chapter read. That part ignores the guard on
-    /// purpose: a late write is stale as a *position*, but "this chapter was
-    /// finished" stays true.
+    /// `updatedAt` is when the event happened, not when the row is written: the position
+    /// of a chapter being left can land after the new chapter's first save, and the guard
+    /// below must not roll the bookmark back.
+    /// `completed` also marks the chapter read, ignoring the guard: a late write is stale
+    /// as a position, but "this chapter was finished" stays true.
     func saveProgress(
         mangaID: String,
         chapterID: String,
@@ -136,8 +120,7 @@ actor ReadingRepository {
                     updated_at = excluded.updated_at
                 WHERE excluded.updated_at >= progress.updated_at
             """, arguments: [mangaID, chapterID, pageIndex, completed, isText, updatedAt])
-            // A rejected (stale) write must not drag `last_read_at` backwards
-            // either — Library sorts by it.
+            // A rejected (stale) write must not drag `last_read_at` backwards; Library sorts by it.
             if db.changesCount > 0 {
                 try db.execute(
                     sql: "UPDATE manga SET last_read_at = ? WHERE id = ?",
@@ -157,12 +140,8 @@ actor ReadingRepository {
         }
     }
 
-    /// Recent reading activity — one entry per manga (the chapter the user
-    /// last had open), ordered by `progress.updated_at` desc. Joined with
-    /// chapter and manga so the UI can render cover + title + chapter name
-    /// without per-row fetches. The chapter join is `LEFT`: a deleted chapter
-    /// must not make the title vanish from History while it still shows as
-    /// read in the Library.
+    /// One entry per manga (the chapter last open). The chapter join is `LEFT`: a deleted
+    /// chapter must not make the title vanish from History.
     func recentHistory(limit: Int = 200) async throws -> [HistoryRow] {
         try await database.read { db in
             let sql = """
@@ -190,9 +169,8 @@ actor ReadingRepository {
 
     // MARK: - Read flags
 
-    /// Manual toggle from the chapter list. Unmarking also clears the
-    /// bookmark's `completed` flag when it points at one of these chapters,
-    /// so the title page does not keep treating it as finished.
+    /// Unmarking also clears the bookmark's `completed` flag when it points at one of
+    /// these chapters.
     func setRead(chapterIDs: [String], read: Bool, mangaID: String) async throws {
         guard !chapterIDs.isEmpty else { return }
         try await database.write { db in
@@ -211,7 +189,6 @@ actor ReadingRepository {
         notify(mangaID)
     }
 
-    /// Bulk-mark every chapter of a manga — finishing or re-binging a series.
     func setAllRead(mangaID: String, read: Bool) async throws {
         try await database.write { db in
             try db.execute(
@@ -225,9 +202,7 @@ actor ReadingRepository {
         notify(mangaID)
     }
 
-    /// Mark every chapter up to and including `chapterNumber` as read. Used by
-    /// "mark previous as read" and when resolving progress imported from an
-    /// external tracker.
+    /// Marks every chapter up to and including `chapterNumber` as read.
     func markReadUpTo(mangaID: String, chapterNumber: Double) async throws {
         try await database.write { db in
             try db.execute(
@@ -240,7 +215,6 @@ actor ReadingRepository {
 
     // MARK: - Sessions
 
-    /// One row per chapter visit; drives the Profile statistics.
     func logSession(_ session: ReadingSessionRecord) async throws {
         guard session.endedAt.timeIntervalSince(session.startedAt) >= Self.minSessionSeconds else { return }
         try await database.write { db in
@@ -248,7 +222,6 @@ actor ReadingRepository {
         }
     }
 
-    /// Aggregate everything the Profile screen needs in a single read.
     func stats(daysBack: Int = 30) async throws -> ReadingStats {
         try await database.read { db in
             let now = Date()
@@ -256,8 +229,7 @@ actor ReadingRepository {
             let startOfToday = calendar.startOfDay(for: now)
             let chartCutoff = calendar.date(byAdding: .day, value: -(daysBack - 1), to: startOfToday) ?? startOfToday
 
-            // Total chapters read = completed sessions, deduped per chapter
-            // (one chapter read twice still counts as one "chapters read").
+            // Deduped per chapter: a chapter read twice counts once.
             let chaptersRead = try Int.fetchOne(db, sql: """
                 SELECT COUNT(DISTINCT chapter_id) FROM reading_session WHERE completed = 1
                 """) ?? 0
@@ -266,12 +238,9 @@ actor ReadingRepository {
                 SELECT COUNT(DISTINCT manga_id) FROM reading_session
                 """) ?? 0
 
-            // Everything else is summed in Swift. GRDB writes `Date` as TEXT
-            // ("yyyy-MM-dd HH:mm:ss.SSS"), and SQLite casts such a string to its
-            // leading integer, so `SUM(ended_at - started_at)` was 2026 - 2026
-            // for every pair — the profile reported 0 seconds read, always.
-            // The table is one row per chapter visit, so a full scan is cheap
-            // and it feeds the chart, the total and the streak at once.
+            // Summed in Swift: GRDB stores `Date` as TEXT ("yyyy-MM-dd HH:mm:ss.SSS") and SQLite
+            // casts it to its leading integer, so `SUM(ended_at - started_at)` is always 0.
+            // One row per chapter visit, so the full scan is cheap and feeds chart, total and streak.
             let rows = try Row.fetchAll(db, sql: "SELECT started_at, ended_at FROM reading_session")
             var totalSeconds = 0
             var counts: [Date: Int] = [:]
@@ -294,11 +263,8 @@ actor ReadingRepository {
             }
             daily.reverse() // oldest first
 
-            // Streak: consecutive days with at least one session, ending today.
-            // If nothing has been read yet today, the streak still counts from
-            // yesterday — otherwise it read 0 every midnight until the first
-            // chapter. Counted over all sessions, not the chart window, so a
-            // 60-day streak doesn't get clipped to 30.
+            // If nothing was read yet today, the streak counts from yesterday so it does not
+            // reset to 0 every midnight. Counted over all sessions, not the chart window.
             var cursor = startOfToday
             if !daysWithSession.contains(cursor) {
                 cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor

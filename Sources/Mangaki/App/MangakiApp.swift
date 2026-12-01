@@ -12,7 +12,7 @@ struct Mangaki: App {
     init() {
         AppSettings.registerDefaults()
         LanguageOverride.persist(UserDefaults.standard.string(forKey: AppSettings.language) ?? AppLanguage.system.rawValue)
-        // Navigation titles in paper, not pure white, to match the brand.
+        // Paper-colored titles, not pure white.
         let titleColor: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.brandText]
         UINavigationBar.appearance().largeTitleTextAttributes = titleColor
         UINavigationBar.appearance().titleTextAttributes = titleColor
@@ -30,37 +30,29 @@ struct Mangaki: App {
     }
 }
 
-/// Exists only for the launch hook that SwiftUI's `App` lifecycle does not
-/// expose. `BGTaskScheduler` requires every identifier to be registered before
-/// `application(_:didFinishLaunchingWithOptions:)` returns — and a background
-/// launch never creates a scene, so registering from a view (`.task`) would be
-/// too late and the system would kill the app.
+/// Launch hook that SwiftUI's `App` lifecycle does not expose. `BGTaskScheduler` needs
+/// every identifier registered before `didFinishLaunchingWithOptions` returns, and a
+/// background launch creates no scene, so registering from a view is too late and the
+/// system kills the app.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        // A background launch may never run `Mangaki.init()`, so the defaults
-        // the dependency graph reads are registered here first (idempotent).
+        // A background launch may skip `Mangaki.init()`; idempotent.
         AppSettings.registerDefaults()
         let dependencies = AppDependencies.shared
         dependencies.registerBackgroundTasks()
-        // The system drops a task request once it fired, so every launch also
-        // queues the next occurrence — otherwise a user who opens the app
-        // regularly would still never get a background pass.
+        // The system drops a request once it fired, so every launch queues the next one.
         dependencies.scheduleBackgroundTasks()
         return true
     }
 }
 
-/// One-shot gate around `BGTask.setTaskCompleted(success:)`.
-///
-/// The work task and the expiration handler both finish the same `BGTask`, and
-/// the expiration handler is called on an arbitrary queue, so a plain `Bool`
-/// living next to the main actor is not enough. `BGTask` itself is not
-/// `Sendable`; this wrapper is the only thing that crosses an isolation
-/// boundary, and only the completion decision travels through the lock.
+/// One-shot gate around `BGTask.setTaskCompleted(success:)`. The work task and the
+/// expiration handler (arbitrary queue) both finish the same `BGTask`, so a lock guards
+/// the decision. `BGTask` is not `Sendable`; this wrapper is what crosses isolation boundaries.
 final class BackgroundTaskCompletion: @unchecked Sendable {
     private let lock = NSLock()
     private let task: BGTask
@@ -70,8 +62,7 @@ final class BackgroundTaskCompletion: @unchecked Sendable {
         self.task = task
     }
 
-    /// The task being tracked. Only touched from the main actor (the
-    /// expiration handler is assigned there); completion is thread-safe.
+    /// Main-actor only (the expiration handler is assigned there); `complete` is thread-safe.
     var rawTask: BGTask { task }
 
     func complete(success: Bool) {

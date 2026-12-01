@@ -2,14 +2,12 @@ import XCTest
 import GRDB
 @testable import Mangaki
 
-/// Regression cover for the two defects that made offline reading — the point
-/// of the app — not work end to end:
+/// Offline reading end to end:
 ///
-///   1. a download interrupted by a kill stayed `downloading` forever, and
-///      `nextItem()` only ever selects `queued`, so the queue never saw it again;
-///   2. nothing wrote `page.local_path`, so a finished download left no row
-///      pointing at the files on disk, and a refresh in the reader would have
-///      erased any that existed.
+///   1. a download interrupted by a kill must not stay `downloading`: `nextItem()`
+///      only selects `queued`, so the queue would never see it again;
+///   2. a finished download must write `page.local_path`, and a refresh in the
+///      reader must not erase it.
 final class DownloadOfflineTests: XCTestCase {
     private var dbPath: String!
     private var database: DatabaseManager!

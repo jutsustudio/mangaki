@@ -8,20 +8,13 @@ enum Migrator {
         var m = DatabaseMigrator()
 
 #if DEBUG
-        // Opt-in, not automatic. This wipes the whole library — every downloaded
-        // chapter, all progress and reading history — the moment a migration is
-        // added. A debug build on a device with a real library is not rare
-        // enough to make that the default. Set MANGAKI_ERASE_DB=1 when you
-        // actually want the reset.
+        // Opt-in: erasing wipes the whole library (downloads, progress, history) whenever a
+        // migration is added. Set MANGAKI_ERASE_DB=1 to get the reset.
         m.eraseDatabaseOnSchemaChange = ProcessInfo.processInfo.environment["MANGAKI_ERASE_DB"] == "1"
 #endif
 
         m.registerMigration("v001_initial") { db in
             // MARK: - source (source registry)
-            //
-            // Populated at bootstrap. Only `local` is
-            // seeded enabled here — every other source must be opted-in via
-            // the Sources screen.
             try db.create(table: "source") { t in
                 t.column("id", .text).primaryKey()
                 t.column("name", .text).notNull()
@@ -137,8 +130,7 @@ enum Migrator {
                 t.column("updated_at", .integer).notNull()
             }
 
-            // Seed only Local — every other source arrives via the remote
-            // manifest fetch on first launch and starts disabled.
+            // Only Local is seeded enabled; every other source starts disabled and is opted in via Sources.
             try db.execute(sql: """
                 INSERT INTO source (id, name, base_url, enabled, language) VALUES
                 ('local', 'Local files', '', 1, 'any')
@@ -146,23 +138,15 @@ enum Migrator {
         }
 
         // MARK: - v002_genres
-        // Persist per-manga genre / tag list so it can be shown on the detail
-        // screen. JSON-encoded `[String]` (newline-free, comma-safe). All
-        // sources already supply the data via `MangaDetails.genres` — we
-        // were just dropping it on the floor.
+        // JSON-encoded `[String]` of genre / tag names.
         m.registerMigration("v002_genres") { db in
             try db.execute(sql: "ALTER TABLE manga ADD COLUMN genres TEXT")
         }
 
         // MARK: - v003_source_order
-        // User-controlled ordering of sources. Drives the order they appear
-        // in Sources, Browse search sections, and any source-picker UI.
-        // Existing rows get a stable default (alphabetical-by-name index)
-        // so the migration is non-disruptive.
         m.registerMigration("v003_source_order") { db in
             try db.execute(sql: "ALTER TABLE source ADD COLUMN display_order INTEGER NOT NULL DEFAULT 0")
-            // Seed display_order = current alphabetical position so the
-            // first launch on an upgraded DB doesn't randomise the list.
+            // Seed with the current alphabetical position so an upgraded DB keeps a stable list.
             let rows = try Row.fetchAll(db, sql: "SELECT id FROM source ORDER BY name")
             for (idx, row) in rows.enumerated() {
                 let id: String = row["id"]
@@ -174,12 +158,7 @@ enum Migrator {
         }
 
         // MARK: - v004_reading_session
-        // Per-chapter reading event log. One row per "the user entered the
-        // reader and stayed there for at least a moment". Drives the
-        // Profile / Statistics screen — daily chapter counts, total time,
-        // streak. Keeps `progress` (current bookmark) separate from
-        // `reading_session` (historical activity) so neither pollutes
-        // the other.
+        // Historical activity, kept apart from `progress` (the current bookmark).
         m.registerMigration("v004_reading_session") { db in
             try db.create(table: "reading_session") { t in
                 t.column("id", .text).primaryKey()
@@ -195,12 +174,9 @@ enum Migrator {
         }
 
         // MARK: - v005_download_indexes
-        // `chapter.download_status` had no index while being the predicate of
-        // the per-render library badge query (`ChapterRepository.downloadedCountsByManga`,
-        // `WHERE download_status = ? GROUP BY manga_id`) — a full chapter scan on
-        // every library screen. The FK columns behind delete cascades were
-        // likewise unindexed, so removing one manga scanned all downloads and
-        // all progress rows.
+        // `download_status` backs the per-render badge query `ChapterRepository.downloadedCountsByManga`.
+        // The FK columns behind delete cascades are indexed so removing a manga does not scan all
+        // downloads and progress rows.
         m.registerMigration("v005_download_indexes") { db in
             try db.create(
                 index: "idx_chapter_download_status", on: "chapter",
@@ -225,21 +201,12 @@ enum Migrator {
         }
 
         // MARK: - v006_download_dedupe_and_rating_attempts
-        //
-        // `download_item` used to allow several rows per chapter: `enqueue`
-        // deduped, but a direct INSERT (or an older build) could add a second
-        // row, after which cancelling one deleted the other's files and
-        // `removeItems` reset a chapter that a live row still referenced.
-        // Collapse the duplicates, then make the schema enforce what `enqueue`
-        // was doing by hand.
-        //
-        // `manga.rating_attempted_at` lets `backfillRatings` remember failed
-        // attempts across launches instead of re-querying the same first
-        // titles after every restart.
+        // Collapses duplicate `download_item` rows per chapter, then enforces one row per chapter in
+        // the schema. `manga.rating_attempted_at` lets `backfillRatings` remember failed attempts
+        // across launches.
         m.registerMigration("v006_download_dedupe_and_rating_attempts") { db in
-            // Keep one row per chapter: an active one first (it is the row the
-            // queue is working on), then a completed one (its files are on
-            // disk), then the most recently touched of the rest.
+            // Keep one row per chapter: active first (the queue is working on it), then
+            // completed (its files are on disk), then the most recently touched.
             try db.execute(sql: """
                 DELETE FROM download_item
                 WHERE id NOT IN (
@@ -266,8 +233,7 @@ enum Migrator {
                 )
             """)
 
-            // The surviving row is now authoritative; a chapter left pointing
-            // at the status of a row we just deleted would show a stale badge.
+            // The surviving row is authoritative; otherwise the chapter shows the deleted row's status.
             try db.execute(sql: """
                 UPDATE chapter
                 SET download_status = COALESCE(

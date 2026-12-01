@@ -2,10 +2,7 @@ import UIKit
 import WebKit
 import Combine
 
-/// Text-content reader for light-novel sources. Hosts a `WKWebView` that
-/// renders `viewModel.chapterHTML` via the `NovelChapterHTML` template,
-/// reports scroll progress back to the view-model, and forwards taps /
-/// in-page `mangaki://` links to the parent reader's chrome.
+/// Light-novel reader: a `WKWebView` rendering `viewModel.chapterHTML` via `NovelChapterHTML`.
 final class NovelReaderViewController: UIViewController, PageNavigating, WKNavigationDelegate, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var onPageChange: (() -> Void)?
 
@@ -14,9 +11,7 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
     private var contentObserver: AnyCancellable?
     private var fontObserver: NSObjectProtocol?
     private var fontDebounceTask: Task<Void, Never>?
-    /// Font value the current DOM was rendered with — lets us ignore the
-    /// flood of unrelated `UserDefaults` writes (brightness drag, any
-    /// `@AppStorage` elsewhere).
+    /// Font value the current DOM was rendered with; lets us ignore unrelated `UserDefaults` writes.
     private var renderedFontRaw: String?
     /// Scroll fraction to apply once the freshly loaded HTML settles.
     private var pendingRestoreRatio: CGFloat?
@@ -24,7 +19,6 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
     /// Scroll fraction held while the window is being resized.
     private var resizeRatio: CGFloat?
 
-    /// Page background matched to design token `bgPrimary`.
     private static let pageBg = UIColor.brandBackground
 
     init(viewModel: ReaderViewModel) {
@@ -52,10 +46,8 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.renderCurrent() }
 
-        // Re-render when the user changes the font-size in the settings
-        // sheet. `didChangeNotification` fires for *every* defaults write, so
-        // the handler filters to the one key we render with and debounces
-        // slider-driven bursts.
+        // `didChangeNotification` fires for every defaults write; the handler filters to
+        // the font key and debounces slider bursts.
         fontObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: nil, queue: .main
@@ -90,10 +82,8 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
         ])
     }
 
-    /// WKWebView's scrollView consumes touches before they bubble to the
-    /// parent reader's view-level tap recogniser, so we add our own with
-    /// `cancelsTouchesInView = false` to ensure every tap toggles the
-    /// chrome. No left/right page zones — text scrolls vertically.
+    /// WKWebView's scrollView consumes touches before they reach the parent reader's tap
+    /// recogniser, so this one (`cancelsTouchesInView = false`) toggles the chrome instead.
     private func attachChromeTap() {
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleChromeTap(_:)))
         tap.delegate = self
@@ -129,9 +119,8 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
         }
     }
 
-    /// Chapter whose HTML is currently in the web view. Used to tell a
-    /// same-chapter re-render (font change → keep the live scroll offset)
-    /// from a chapter switch (→ use the bookmark instead).
+    /// Chapter whose HTML is in the web view: tells a same-chapter re-render (keep the live
+    /// scroll offset) from a chapter switch (use the bookmark).
     private var renderedChapterID: String?
 
     private func renderCurrent() {
@@ -141,9 +130,7 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
 
         let body = viewModel.chapterHTML
         if body != nil {
-            // Keep the reader in place on a re-render (font change). On a
-            // chapter switch the old DOM must not leak its offset into the
-            // new chapter — fall back to the restored bookmark then.
+            // On a chapter switch the old DOM's offset must not leak into the new chapter.
             let live = renderedChapterID == viewModel.chapterID ? currentScrollRatio() : 0
             pendingRestoreRatio = live > 0.01 ? live : CGFloat(viewModel.novelScrollProgress)
             renderedChapterID = viewModel.chapterID
@@ -179,8 +166,7 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
         return max(0, min(1, y / scrollable))
     }
 
-    /// Jump the chapter to a relative scroll position (0…1). Driven by
-    /// the bottom slider in novel mode.
+    /// `progress` is a scroll fraction, 0…1.
     func scrollToProgress(_ progress: Float) {
         let sv = webView.scrollView
         let scrollable = sv.contentSize.height - sv.bounds.height
@@ -191,8 +177,7 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
         sv.setContentOffset(CGPoint(x: 0, y: y), animated: false)
     }
 
-    /// Restoring on `didFinish` alone can be too early: the HTML layout may
-    /// not have its final height yet, so retry a few runloops.
+    /// `didFinish` can fire before layout has its final height, so retry a few runloops.
     private func restorePendingScroll(attempt: Int = 0) {
         guard let ratio = pendingRestoreRatio else { return }
         let sv = webView.scrollView
@@ -212,9 +197,7 @@ final class NovelReaderViewController: UIViewController, PageNavigating, WKNavig
 
     // MARK: - WKNavigationDelegate
 
-    /// In-app `mangaki://prev`/`next` URLs drive chapter navigation;
-    /// any other link opens in the system browser. Same-page anchors and
-    /// the initial `loadHTMLString` load are allowed through.
+    /// `mangaki://prev`/`next` drive chapter navigation; other links open in the system browser.
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

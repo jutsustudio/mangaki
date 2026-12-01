@@ -7,8 +7,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.chapterNumbers) private var numberChapters: Bool = true
     @AppStorage(AppSettings.language) private var appLanguage: String = AppLanguage.system.rawValue
 
-    /// "MARKETING_VERSION (BUNDLE_VERSION)" pulled from the running Info.plist.
-    /// Beats a hardcoded string: TestFlight build numbers stay accurate in About.
+    /// "MARKETING_VERSION (BUNDLE_VERSION)" from Info.plist, so TestFlight build numbers stay accurate.
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
         let short = (info?["CFBundleShortVersionString"] as? String) ?? "0.0"
@@ -72,10 +71,8 @@ struct SettingsView: View {
                         get: { wifiOnly },
                         set: { newValue in
                             wifiOnly = newValue
-                            // The queue parks itself when a metered link is
-                            // the only option. Re-evaluate the path as soon
-                            // as the restriction changes, otherwise the
-                            // parked items wait for the next launch.
+                            // The queue parks itself on a metered-only link; re-evaluate when the
+                            // restriction changes, or parked items wait for the next launch.
                             let coordinator = deps.downloadCoordinator
                             Task { await coordinator.resume() }
                         }
@@ -112,9 +109,8 @@ struct SettingsView: View {
                     } label: {
                         Text(String(localized: "Acknowledgements"))
                     }
-                    // Privacy Policy / Terms of Service links are intentionally
-                    // omitted until a real hosting endpoint is ready — links to
-                    // a placeholder domain are an App Store reject signal.
+                    // Privacy Policy / Terms of Service links stay omitted until a real endpoint exists:
+                    // a placeholder domain is an App Store reject signal.
                 }
             }
             .scrollContentBackground(.hidden)

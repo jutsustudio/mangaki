@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// One row in the chapter list. Reads the chapter's read/paid state plus
-/// its download status and surfaces a tappable indicator on the trailing
-/// edge for download / retry / queued / completed states. Lives in its
-/// own file so SwiftUI diffing of the chapters list stays cheap — each
-/// row is a small body update when status changes.
 struct ChapterRow: View {
     let record: ChapterRecord
     let onTap: () -> Void
@@ -13,7 +8,6 @@ struct ChapterRow: View {
     /// `nil` outside selection mode. In selection mode a tap toggles the
     /// row (the caller's `onTap`) and the download controls go inert.
     var isSelected: Bool? = nil
-    /// Re-render titles when the "Number chapters" setting flips.
     @AppStorage(AppSettings.chapterNumbers) private var numberChapters = true
 
     var body: some View {
@@ -46,9 +40,7 @@ struct ChapterRow: View {
         .padding(.vertical, DesignSpacing.md)
         .opacity(record.isPaid ? 0.75 : 1.0)
         .background(isSelected == true ? DesignColors.accent.opacity(0.1) : .clear)
-        // Bottom hairline lives inside the row so SwiftUI diffing has one
-        // node per chapter instead of alternating Row/Divider — much
-        // cheaper to update when a download status changes.
+        // Hairline inside the row: one node per chapter instead of alternating Row/Divider.
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(DesignColors.borderSecondary)
@@ -111,7 +103,7 @@ struct ChapterRow: View {
 
     @ViewBuilder private var downloadIndicator: some View {
         if record.isPaid {
-            // No download path — server won't serve pages until access unlocks.
+            // Server won't serve pages until access unlocks.
             EmptyView()
         } else {
             downloadIndicatorBody

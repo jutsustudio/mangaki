@@ -1,12 +1,7 @@
 import Foundation
 
-/// Renders the dark-themed HTML shell used by `NovelReaderViewController`
-/// to display light-novel chapter content. The shell wraps the JS-emitted
-/// body HTML with a chapter header, end-of-chapter navigation card, and
-/// the app's design-token styling. Kept as a separate type so the view
-/// controller stays focused on UIKit lifecycle.
+/// Dark-themed HTML shell around a light-novel chapter body, shown by `NovelReaderViewController`.
 enum NovelChapterHTML {
-    /// Prev / next chapter metadata for the end-of-chapter nav card.
     struct NavCopy {
         let hasPrev: Bool
         let hasNext: Bool
@@ -16,7 +11,6 @@ enum NovelChapterHTML {
         static let none = NavCopy(hasPrev: false, hasNext: false, prevTitle: nil, nextTitle: nil)
     }
 
-    /// Empty-state HTML — shown briefly while content is being fetched.
     static func loadingPlaceholder() -> String {
         let label = String(localized: "Loading…")
         return page(
@@ -27,7 +21,6 @@ enum NovelChapterHTML {
         )
     }
 
-    /// Full chapter page: header + article body + end-of-chapter card.
     /// `language` is the chapter's BCP 47 code; it picks the hyphenation
     /// dictionary, so it is left out when the source does not name one.
     static func page(
@@ -56,10 +49,8 @@ enum NovelChapterHTML {
         """
     }
 
-    /// Source chapter bodies are untrusted markup. JS is disabled in the
-    /// web view, so this isn't an XSS boundary — it's a layout one: a stray
-    /// `<script>`, `<style>` or `<base>` from the source would otherwise
-    /// restyle or break the whole shell, not just the fragment.
+    /// Source bodies are untrusted markup. JS is off, so this is a layout boundary, not XSS:
+    /// a stray `<style>` or `<base>` would restyle or break the whole shell.
     private static func sanitize(_ html: String) -> String {
         var result = html
         for regex in blockedTagRegexes {
@@ -120,10 +111,7 @@ enum NovelChapterHTML {
             .replacingOccurrences(of: "'", with: "&#39;")
     }
 
-    /// Dark-theme stylesheet aligned with the app's design tokens
-    /// (`#121110` bg, `#F2E8D9` paper text, `#EC4E33` seal accent). Book-style
-    /// typography: justified paragraphs hyphenated in the chapter's language,
-    /// drop-cap on the opening paragraph, comfortable line-height.
+    /// Colors mirror the app's design tokens (`#121110` bg, `#F2E8D9` paper text, `#EC4E33` seal accent).
     private static let css = """
       :root {
         --bg:         #121110;

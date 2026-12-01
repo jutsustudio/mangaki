@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// Sheet listing alternative titles for the current manga. Replaces the
-/// previous `confirmationDialog`-based UI — confirmationDialog only renders
-/// `Button`s in its actions slot, so passing `Text` rows produced an empty
-/// dialog with just the title visible.
+/// A sheet, not `confirmationDialog`: that only renders `Button`s in its actions slot, so `Text` rows show nothing.
 struct AlternativeTitlesSheet: View {
     let titles: [String]
     @Environment(\.dismiss) private var dismiss

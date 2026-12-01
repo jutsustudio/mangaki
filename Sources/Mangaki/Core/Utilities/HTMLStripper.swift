@@ -1,25 +1,18 @@
 import Foundation
 
-/// Converts HTML-formatted source descriptions into plain text suitable for
-/// display in a SwiftUI `Text`. Used by sources whose API leaks raw editor
-/// markup (e.g. `<p class="editor-paragraph">…</p>` with inline
-/// styles and HTML entities). Cheap regex-based — runs synchronously during
-/// DTO mapping; no need for NSAttributedString's HTML import.
+/// Converts raw editor markup in source descriptions (e.g. `<p class="editor-paragraph">…</p>`)
+/// to plain text for SwiftUI `Text`. Regex-based so it can run synchronously during DTO mapping.
 enum HTMLStripper {
     static func strip(_ html: String) -> String {
-        // Preserve block structure: <br>, <p>, <div> close tags become line
-        // breaks before we strip the rest. Otherwise long descriptions
-        // collapse into one wall of text.
+        // Block-closing tags become line breaks before the rest is stripped.
         var s = html
         s = s.replacingOccurrences(of: "(?i)<br\\s*/?>", with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "(?i)</p\\s*>", with: "\n\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "(?i)</div\\s*>", with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "(?i)</li\\s*>", with: "\n", options: .regularExpression)
 
-        // Strip every remaining tag.
         s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
 
-        // Decode the common named entities.
         let named: [(String, String)] = [
             ("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"),
             ("&quot;", "\""), ("&apos;", "'"), ("&hellip;", "…"),
@@ -33,10 +26,9 @@ enum HTMLStripper {
             s = s.replacingOccurrences(of: entity, with: replacement)
         }
 
-        // Numeric entities — &#39; → ', &#x2014; → —, etc.
         s = decodeNumericEntities(in: s)
 
-        // Collapse runs of whitespace (but keep paragraph breaks).
+        // Collapse whitespace but keep paragraph breaks.
         s = s.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "[ \\t]*\n[ \\t]*", with: "\n", options: .regularExpression)

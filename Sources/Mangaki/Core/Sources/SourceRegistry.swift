@@ -3,18 +3,13 @@ import Combine
 
 /// In-memory registry of source instances + opt-in state.
 ///
-/// All known sources are registered at bootstrap (so library titles imported
-/// from a now-disabled source can still be opened from the cache). Whether a
-/// source appears in Browse / Library-Import / Settings flows is gated by
-/// `enabledIDs` — controlled by the user via the Sources screen.
+/// All sources are registered at bootstrap so titles imported from a now-disabled
+/// source still open; `enabledIDs` (set on the Sources screen) gates Browse,
+/// Library-Import and Settings flows.
 @MainActor
 final class SourceRegistry: ObservableObject {
-    /// Ordered list — registration order is preserved so Browse picks the
-    /// same default source on every launch. Dict-
-    /// backed lookup is built lazily on top.
-    ///
-    /// `@Published` so `applyDisplayOrder` invalidates observers without a
-    /// manual `objectWillChange.send()` that new code could forget.
+    /// Registration order is preserved so Browse picks the same default source on
+    /// every launch. `@Published` so `applyDisplayOrder` invalidates observers.
     @Published private var ordered: [MangaSource] = []
     private var byID: [String: MangaSource] = [:]
     @Published private(set) var enabledIDs: Set<String> = []
@@ -25,20 +20,15 @@ final class SourceRegistry: ObservableObject {
         byID[source.id] = source
     }
 
-    /// Apply the persisted enabled set (loaded from the `source` table).
     func applyEnabled(_ ids: Set<String>) {
         enabledIDs = ids
     }
 
-    /// Resort the registry to match the user-controlled display order
-    /// persisted in the `source` table. IDs missing from the map go to
-    /// the tail in registration order. Drives the order of Browse search
-    /// sections and any source-picker UI.
+    /// Resorts to the display order persisted in the `source` table; IDs missing
+    /// from the map go to the tail in registration order.
     func applyDisplayOrder(_ orderMap: [String: Int]) {
         let unknownOrder = Int.max
-        // Tie-break on the current index: `sort` is not stable in Swift, and
-        // without it the relative order of the "unknown" sources changed on
-        // every launch.
+        // Tie-break on the current index: Swift's `sort` is not stable.
         ordered = ordered.enumerated()
             .sorted { lhs, rhs in
                 let lo = orderMap[lhs.element.id] ?? unknownOrder
@@ -53,10 +43,8 @@ final class SourceRegistry: ObservableObject {
         else        { enabledIDs.remove(sourceID) }
     }
 
-    /// Drop a source instance entirely. Used when a personal server is
-    /// deleted: the instance, its enabled flag and its slot in the display
-    /// order all have to disappear, otherwise Browse keeps offering a server
-    /// that no longer exists.
+    /// Drops the instance and its enabled flag when a personal server is deleted,
+    /// so Browse stops offering it.
     func unregister(id: String) {
         guard byID.removeValue(forKey: id) != nil else { return }
         ordered.removeAll { $0.id == id }
@@ -64,10 +52,8 @@ final class SourceRegistry: ObservableObject {
         objectWillChange.send()
     }
 
-    /// Lookup by id — returns the instance regardless of enabled state so
-    /// already-imported library titles keep working when their source is
-    /// toggled off. Callers that need "browseable now" semantics should also
-    /// check `isEnabled(_:)`.
+    /// Returns the instance regardless of enabled state so imported titles keep
+    /// working when their source is toggled off; check `isEnabled(_:)` for "browseable now".
     func source(id: String) -> MangaSource? {
         byID[id]
     }
@@ -76,24 +62,19 @@ final class SourceRegistry: ObservableObject {
         enabledIDs.contains(sourceID)
     }
 
-    /// All sources (regardless of enabled state). Used for diagnostics /
-    /// detail-screen routing.
+    /// All sources regardless of enabled state.
     func allSources() -> [MangaSource] {
         ordered
     }
 
-    /// Sources the user has opted into, in stable registration order. This
-    /// is what Browse and any source-picker UI should iterate.
+    /// Enabled sources in registration order; what Browse and source pickers iterate.
     func enabledSources() -> [MangaSource] {
         ordered.filter { enabledIDs.contains($0.id) }
     }
 
-    /// Resolve the source that owns a composite ID (`"{sourceID}:{remoteID}"`).
-    ///
-    /// Source IDs can themselves contain `:` — a personal Komga server uses
-    /// `"komga:<uuid>"` — so the split has to pick the longest registered
-    /// source-ID prefix rather than the text before the first colon. The old
-    /// first-colon split made every Komga title unresolvable.
+    /// Resolves the owner of a composite ID (`"{sourceID}:{remoteID}"`). Source IDs can
+    /// contain `:` (`"komga:<uuid>"`), so this takes the longest registered prefix,
+    /// not the text before the first colon.
     func source(forCompositeID id: String) -> MangaSource? {
         if let exact = byID[id] { return exact }
         var bestKey: String?
@@ -105,9 +86,6 @@ final class SourceRegistry: ObservableObject {
         return bestKey.flatMap { byID[$0] }
     }
 
-    /// First source that can import files from device storage. Local is the
-    /// only one today, but factoring through a protocol avoids `as? LocalSource`
-    /// downcasts in feature code.
     func fileImporter() -> LocalImporting? {
         ordered.compactMap { $0 as? LocalImporting }.first
     }
@@ -118,12 +96,9 @@ extension MangaSummary {
         "\(sourceID):\(remoteID)"
     }
 
-    /// Split a composite ID without access to the registry.
-    ///
-    /// Longest built-in source-ID prefix wins, then the first colon
-    /// (`"<source>:<remoteID>"`). Personal-server IDs are
-    /// `"<kind>:<uuid>"`; that shape is recognised structurally (the middle
-    /// segment is a UUID) because the UUID only exists at runtime.
+    /// Splits a composite ID without the registry: longest built-in source-ID prefix,
+    /// then personal-server shape, then the first colon. Personal-server IDs
+    /// (`"<kind>:<uuid>"`) are recognised structurally because the UUID exists only at runtime.
     static func decompose(_ id: String) -> (sourceID: String, remoteID: String)? {
         decompose(id, knownSourceIDs: builtinSourceIDs)
     }
@@ -131,10 +106,8 @@ extension MangaSummary {
     /// Cached: `decompose` runs once per chapter while mapping a chapter list.
     private static let builtinSourceIDs: [String] = SourceID.allCases.map(\.rawValue)
 
-    /// Split a composite ID against a known set of source IDs (the registry,
-    /// or a single source's own id). Picks the longest matching prefix, so
-    /// `"komga:<uuid>:<series>"` with `["komga:<uuid>"]` yields the series
-    /// UUID as `remoteID` instead of the mangled `"<uuid>:<series>"`.
+    /// Splits against known source IDs, longest prefix wins:
+    /// `"komga:<uuid>:<series>"` with `["komga:<uuid>"]` yields `<series>` as `remoteID`.
     static func decompose(
         _ id: String,
         knownSourceIDs: some Sequence<String>

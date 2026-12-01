@@ -35,9 +35,8 @@ final class UpdatesViewModel: ObservableObject {
                 && lhs.rows.indices.allSatisfy { Self.rowEquals(lhs.rows[$0], rhs.rows[$0]) }
         }
 
-        /// `LibraryUpdateRow` isn't Equatable, and comparing only IDs meant a
-        /// chapter that just finished downloading kept its stale row (the
-        /// `sections != next` guard swallowed the update).
+        /// `LibraryUpdateRow` isn't Equatable; an IDs-only comparison would let the
+        /// `sections != next` guard swallow updates such as a chapter finishing its download.
         private static func rowEquals(_ lhs: LibraryUpdateRow, _ rhs: LibraryUpdateRow) -> Bool {
             lhs.chapterID == rhs.chapterID
                 && lhs.mangaID == rhs.mangaID

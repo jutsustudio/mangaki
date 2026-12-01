@@ -1,7 +1,6 @@
 import SwiftUI
 import NukeUI
 
-/// Compact cover used in every Downloads row. Extracted to keep row views tiny.
 struct MiniCover: View {
     let url: String?
 
@@ -109,9 +108,7 @@ struct PausedDownloadRow: View {
     }
 }
 
-/// Landing row for the Downloads page — one per manga. Shows aggregate
-/// status across active/paused/failed/completed and an in-flight progress
-/// bar when there's work to do. Tapping pushes the per-manga drill-in.
+/// Landing row, one per manga: aggregate status plus an in-flight progress bar when there's work.
 struct MangaDownloadsGroupRow: View {
     let group: DownloadsViewModel.MangaGroup
 

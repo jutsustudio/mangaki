@@ -1,15 +1,10 @@
 import Foundation
 
-/// Shared HTTP transport for source backends. Every source used to repeat the
-/// same `URLSession.data(for:)` + status-code dance, and the copies had drifted
-/// apart (some collapsed cancellation into `.networkError`, some mapped 401/403
-/// differently). Everything that talks to a source API now goes through here so
-/// feature code can match on `SourceError` only.
+/// Shared HTTP transport for source backends, so feature code matches on
+/// `SourceError` only.
 ///
-/// `rateLimiter` is optional: catalogue/API clients pass one, while callers
-/// that already gate requests themselves (a GraphQL client that waits before
-/// building the body) or that fetch media in parallel (page images) pass `nil`
-/// or `rateLimited: false`.
+/// `rateLimiter` is optional: callers that gate requests themselves or fetch
+/// media in parallel (page images) pass `nil` or `rateLimited: false`.
 struct SourceTransport: Sendable {
     let session: URLSession
     let rateLimiter: RateLimiter?
@@ -19,9 +14,8 @@ struct SourceTransport: Sendable {
         self.rateLimiter = rateLimiter
     }
 
-    /// Performs the request and normalises the failure modes:
-    /// cancellation → `CancellationError` (callers already special-case it),
-    /// any other transport failure → `.networkError`, non-2xx → `.http(_:)`.
+    /// Failure modes: cancellation → `CancellationError`, other transport failure →
+    /// `.networkError`, non-2xx → `.http(_:)`.
     func data(for request: URLRequest, rateLimited: Bool = true) async throws -> (Data, HTTPURLResponse) {
         if rateLimited, let limiter = rateLimiter {
             try await limiter.wait()
@@ -55,9 +49,8 @@ struct SourceTransport: Sendable {
     }
 }
 
-/// Builds a source's `URLSession` from its API headers. Sources differ only in
-/// the headers they send (UA/Referer/Content-Type); timeout and defaults are
-/// shared so a request never hangs for the 60 s system default.
+/// Builds a source's `URLSession` from its API headers. The 20 s timeout avoids
+/// the 60 s system default.
 enum SourceSessionFactory {
     static func make(headers: [String: String], timeout: TimeInterval = 20) -> URLSession {
         let config = URLSessionConfiguration.default
@@ -67,11 +60,10 @@ enum SourceSessionFactory {
     }
 }
 
-/// Strips `Authorization` when a redirect leaves the original origin
-/// (scheme + host + port). URLSession copies request headers onto the
-/// redirected request, so a server — or anything in front of it — that
-/// answers 302 to another host would otherwise receive the Basic credentials.
-/// Shared by source sessions and Nuke's data loader.
+/// Strips `Authorization` when a redirect leaves the original origin (scheme + host
+/// + port). URLSession copies request headers onto the redirected request, so a 302
+/// to another host would otherwise receive the Basic credentials. Shared by source
+/// sessions and Nuke's data loader.
 final class RedirectAuthGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     static let shared = RedirectAuthGuard()
 
@@ -92,9 +84,8 @@ final class RedirectAuthGuard: NSObject, URLSessionTaskDelegate, @unchecked Send
         return copy
     }
 
-    /// Same origin, or the same host upgraded from plain http on 80 to
-    /// https on 443 (a reverse proxy forcing TLS) — credentials only get
-    /// safer on that hop.
+    /// Same origin, or the same host upgraded http:80 → https:443 (a proxy forcing
+    /// TLS), which only makes the credentials safer.
     static func keepsAuth(from a: URL, to b: URL) -> Bool {
         guard a.host?.lowercased() == b.host?.lowercased() else { return false }
         let from = (a.scheme?.lowercased(), effectivePort(a))
