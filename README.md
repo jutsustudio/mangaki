@@ -3,6 +3,7 @@
   <a href="https://github.com/jutsustudio/tanaki">tanaki</a> ·
   <a href="https://github.com/jutsustudio/manga-translate">manga-translate</a> ·
   <a href="https://github.com/jutsustudio/novel-translate">novel-translate</a> ·
+  <a href="https://github.com/jutsustudio/chapter-tracker">chapter-tracker</a> ·
   <a href="https://mangaki.app/blog/">Blog</a>
 </p>
 
@@ -190,6 +191,8 @@ the content you add.
   pages on your own machine and writes CBZ files that Mangaki imports.
 - [novel-translate](https://github.com/jutsustudio/novel-translate): translates web novels
   chapter by chapter with any OpenAI-compatible chat model.
+- [chapter-tracker](https://github.com/jutsustudio/chapter-tracker): your own reading list for
+  manga, manhwa, manhua and novels on Cloudflare's free plan.
 
 ## License
 
