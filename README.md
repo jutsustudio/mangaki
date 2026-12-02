@@ -1,4 +1,12 @@
 <p align="center">
+  <b>Mangaki</b> ·
+  <a href="https://github.com/jutsustudio/tanaki">tanaki</a> ·
+  <a href="https://github.com/jutsustudio/manga-translate">manga-translate</a> ·
+  <a href="https://github.com/jutsustudio/novel-translate">novel-translate</a> ·
+  <a href="https://mangaki.app/blog/">Blog</a>
+</p>
+
+<p align="center">
   <img src="docs/hero.jpg" alt="Mangaki: a calm reader for manga, manhwa and webtoons" width="100%">
 </p>
 
@@ -173,6 +181,15 @@ the servers you add. Full policy: [mangaki.app/privacy](https://mangaki.app/priv
 
 Mangaki is a reader app. It does not provide, host or sell comics; you are responsible for
 the content you add.
+
+## Related
+
+- [tanaki](https://github.com/jutsustudio/tanaki): a tiny Komga-compatible server for a folder
+  of CBZ files. Mangaki connects to it like to any Komga server.
+- [manga-translate](https://github.com/jutsustudio/manga-translate): translates manga and manhwa
+  pages on your own machine and writes CBZ files that Mangaki imports.
+- [novel-translate](https://github.com/jutsustudio/novel-translate): translates web novels
+  chapter by chapter with any OpenAI-compatible chat model.
 
 ## License
 
