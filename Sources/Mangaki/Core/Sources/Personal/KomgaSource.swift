@@ -214,7 +214,9 @@ final class KomgaSource: MangaSource, @unchecked Sendable {
             id: MangaSummary.compositeID(sourceID: id, remoteID: b.id),
             mangaID: mangaID,
             remoteID: b.id,
-            title: b.metadata?.title ?? b.name,
+            // Komga falls back to the file name ("0001") when a book has no title; the
+            // number already says that, so show no title then.
+            title: b.metadata?.title.flatMap { $0 == b.name ? nil : $0 },
             number: b.metadata?.numberSort ?? Double(b.number),
             volume: nil,
             language: nil,

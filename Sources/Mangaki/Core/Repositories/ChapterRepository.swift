@@ -55,7 +55,7 @@ actor ChapterRepository {
             for c in chapters {
                 do {
                     if var record = byID[c.id] {
-                        record.title = c.title ?? record.title
+                        record.title = c.title  // the source's list is the authority: a title it drops is gone
                         record.number = c.number
                         record.volume = c.volume ?? record.volume
                         record.language = c.language ?? record.language
