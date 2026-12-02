@@ -40,7 +40,9 @@ struct BrowseView: View {
             if !hasBrowseableSource {
                 noSourcesEmptyState.transition(.opacity)
             } else if viewModel.isGlobalSearching {
-                globalSearchContent.transition(.opacity)
+                globalSearchContent
+                    .refreshable { await viewModel.refresh() }
+                    .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     if browseableSources.count > 1 {
@@ -49,6 +51,7 @@ struct BrowseView: View {
                             .padding(.vertical, 8)
                     }
                     browseContent
+                        .refreshable { await viewModel.refresh() }
                 }
                 .transition(.opacity)
             }

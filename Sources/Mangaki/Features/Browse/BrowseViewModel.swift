@@ -159,6 +159,19 @@ final class BrowseViewModel: ObservableObject {
         await resetAndRefetch()
     }
 
+    /// Pull to refresh: refetches from the first page, keeping the grid until the new one arrives.
+    func refresh() async {
+        if isGlobalSearching {
+            await runGlobalSearch(query: globalQuery)
+            return
+        }
+        cancelFetch()
+        error = nil
+        endCursor = nil
+        hasMore = true
+        await fetchNextPage(reset: true)
+    }
+
     private func resetAndRefetch() async {
         cancelFetch()
         error = nil
