@@ -356,11 +356,7 @@ final class WebtoonReaderViewController: UICollectionViewController, PageNavigat
     }
 
     private func requestSize(at path: IndexPath) -> CGSize {
-        let width = webtoonPixelWidth()
-        guard let segment = segments[safe: path.section], let page = segment.pages[safe: path.item] else {
-            return CGSize(width: width, height: width * 4)
-        }
-        return webtoonImageSize(for: page, measured: segment.sizes[path.item], widthPixels: width)
+        webtoonImageSize(widthPixels: webtoonPixelWidth())
     }
 
     private func imageRequests(_ paths: [IndexPath]) -> [ImageRequest] {

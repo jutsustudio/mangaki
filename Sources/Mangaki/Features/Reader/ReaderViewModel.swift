@@ -294,13 +294,6 @@ final class ReaderViewModel: ObservableObject {
 
     // MARK: - Prefetching
 
-    /// Cells and prefetchers must both use this so the Nuke cache key stays identical.
-    func webtoonRequestSize(widthPixels: CGFloat, at index: Int) -> CGSize {
-        guard let page = pages[safe: index] else {
-            return CGSize(width: widthPixels, height: widthPixels * 4)
-        }
-        return webtoonImageSize(for: page, measured: pageDimensions[index], widthPixels: widthPixels)
-    }
 
     /// Cheap and idempotent; safe on every page change.
     func prefetchAroundCurrent() {
@@ -315,9 +308,7 @@ final class ReaderViewModel: ObservableObject {
             // Per-panel sizes, matching each cell's request.
             let width = webtoonViewportPixelWidth * CGFloat(contentWidthScale)
             let requests = (lo...hi).compactMap { index in
-                pages[safe: index]?.imageRequest(
-                    viewportPixels: webtoonRequestSize(widthPixels: width, at: index)
-                )
+                pages[safe: index]?.imageRequest(viewportPixels: webtoonImageSize(widthPixels: width))
             }
             prefetcher.prefetch(requests: requests)
         } else {
@@ -373,7 +364,7 @@ final class ReaderViewModel: ObservableObject {
                 let head = Array(loaded.prefix(3))
                 if isWebtoon, webtoonWidth > 0 {
                     let requests = head.compactMap {
-                        $0.imageRequest(viewportPixels: makeWebtoonRequestSize(for: $0, widthPixels: webtoonWidth))
+                        $0.imageRequest(viewportPixels: webtoonImageSize(widthPixels: webtoonWidth))
                     }
                     prefetcher.prefetch(requests: requests)
                 } else {
@@ -635,21 +626,10 @@ final class ReaderViewModel: ObservableObject {
     }
 }
 
-/// Webtoon panel request size: cell width in pixels, height from the panel's aspect ratio
-/// (fallback and cap: 4× width). Outside the view model so any isolation domain can call it.
-private func makeWebtoonRequestSize(for page: PageDTO, widthPixels: CGFloat) -> CGSize {
-    webtoonImageSize(for: page, measured: nil, widthPixels: widthPixels)
-}
-
-/// Same, preferring the aspect ratio measured on screen.
-func webtoonImageSize(for page: PageDTO, measured: CGSize?, widthPixels: CGFloat) -> CGSize {
-    let aspect: CGFloat
-    if let measured {
-        aspect = measured.height / max(measured.width, 1)
-    } else if let h = page.height, let w = page.width, w > 0 {
-        aspect = CGFloat(h) / CGFloat(w)
-    } else {
-        aspect = 4
-    }
-    return CGSize(width: widthPixels, height: widthPixels * min(max(aspect, 1), 4))
+/// Webtoon panel request size: the cell width, and a height no strip is cut by short of the
+/// GPU texture limit. Never derived from the page's aspect: tanaki sends no page sizes, and
+/// strips run 1:12 to 1:36, so an aspect-bound box shrinks them to a third of the width.
+/// One size for every page also keeps cells and prefetchers on the same Nuke cache key.
+func webtoonImageSize(widthPixels: CGFloat) -> CGSize {
+    CGSize(width: widthPixels, height: 16_384)
 }
