@@ -371,10 +371,10 @@ final class ReaderViewController: UIViewController {
 
         topBar.onClose = { [weak self] in self?.dismiss(animated: true) }
         topBar.onPreviousChapter = { [weak self] in
-            Task { await self?.viewModel.goToPreviousChapter() }
+            self?.switchChapter { await $0.goToPreviousChapter() }
         }
         topBar.onNextChapter = { [weak self] in
-            Task { await self?.viewModel.goToNextChapter() }
+            self?.switchChapter { await $0.goToNextChapter() }
         }
         bottomBar.onSliderValue = { [weak self] value in
             guard let self else { return }
@@ -548,6 +548,23 @@ final class ReaderViewController: UIViewController {
         updatePageNumberVisibility()
     }
 
+    /// Keeps the current page on screen while the chapter loads, then cross-fades into it.
+    private func switchChapter(_ load: @escaping (ReaderViewModel) async -> Void) {
+        let snapshot = modeContainer?.view.snapshotView(afterScreenUpdates: false)
+        if let snapshot, let frame = modeContainer?.view.frame {
+            snapshot.frame = frame
+            view.insertSubview(snapshot, at: 1)
+        }
+        let viewModel = viewModel
+        Task { @MainActor in
+            await load(viewModel)
+            guard let snapshot else { return }
+            // The readers apply new pages a main-queue hop after they are published.
+            try? await Task.sleep(for: .milliseconds(60))
+            UIView.animate(withDuration: 0.25, animations: { snapshot.alpha = 0 }) { _ in snapshot.removeFromSuperview() }
+        }
+    }
+
     private func presentChapterList() {
         viewModel.flushReading()
         let list = ReaderChapterList(
@@ -555,7 +572,7 @@ final class ReaderViewController: UIViewController {
             currentID: viewModel.chapterID,
             chapters: viewModel.chaptersInBook
         ) { [weak self] id in
-            Task { await self?.viewModel.openChapter(id: id) }
+            self?.switchChapter { await $0.openChapter(id: id) }
         }
         presentPanel(list, from: topBar.chapterListButton)
     }

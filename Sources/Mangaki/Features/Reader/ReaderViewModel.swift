@@ -435,14 +435,15 @@ final class ReaderViewModel: ObservableObject {
     var chapterLanguage: String? { chaptersInBook.first(where: { $0.id == chapterID })?.language }
     var hasPreviousChapter: Bool { previousChapter() != nil }
 
+    /// Takes the preloaded pages when there are any, so the screen never goes blank.
     func goToNextChapter() async {
         guard !isSwappingChapter, let next = nextChapter() else { return }
-        await beginChapterSwap(to: next)
+        await swapChapter(toID: next.id)
     }
 
     func goToPreviousChapter() async {
         guard !isSwappingChapter, let prev = previousChapter() else { return }
-        await beginChapterSwap(to: prev)
+        await swapChapter(toID: prev.id)
     }
 
     func openChapter(id: String) async {
